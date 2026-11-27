@@ -1160,6 +1160,66 @@ input:focus-visible {
   color: var(--accent);
 }
 
+.trial-base-rules {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.trial-base-rules[hidden] {
+  display: none;
+}
+
+.trial-base-rules-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.trial-base-rules-trigger:hover,
+.trial-base-rules.is-open .trial-base-rules-trigger {
+  color: var(--ink);
+}
+
+.trial-base-rules-trigger:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.trial-base-rules-caret {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  transition: transform 160ms ease;
+}
+
+.trial-base-rules.is-open .trial-base-rules-caret {
+  transform: rotate(180deg);
+}
+
+.trial-base-rules-body {
+  margin-top: 4px;
+  animation: trial-kalpa-fade-up 180ms ease-out both;
+}
+
+.trial-base-rules-body[hidden] {
+  display: none;
+}
+
 .ex-toggle,
 .rare-char-toggle {
   grid-template-columns: repeat(2, minmax(74px, 1fr));
@@ -2985,7 +3045,7 @@ input:focus-visible {
 }
 
 .trial-intro-surface.has-kalpa.has-debug-rule .trial-stage-heading {
-  margin-top: clamp(12px, 2vh, 22px);
+  margin-top: clamp(8px, 1.4vh, 16px);
 }
 
 .trial-stage-heading h1 {
@@ -3021,12 +3081,22 @@ input:focus-visible {
 
 .trial-intro-surface.has-kalpa .trial-rule-card,
 .trial-intro-surface.has-debug-rule .trial-rule-card {
-  margin-top: clamp(20px, 3.6vh, 38px);
+  margin-top: clamp(18px, 3vh, 32px);
+}
+
+.trial-rule-card.has-kalpa {
+  gap: 10px 18px;
+  padding: 15px 22px;
+}
+
+.trial-rule-card.has-dual-kalpa {
+  gap: 8px 18px;
+  padding: 12px 22px;
 }
 
 .trial-intro-surface.has-kalpa.has-debug-rule .trial-rule-card {
-  margin-top: clamp(14px, 2.2vh, 22px);
-  padding: 15px 22px;
+  margin-top: clamp(10px, 1.6vh, 16px);
+  padding: 12px 20px;
 }
 
 .trial-rule-emblem {
@@ -3274,8 +3344,13 @@ input:focus-visible {
 
 .trial-kalpa-framed.is-stage {
   --kalpa-plate-fill: var(--surface);
-  width: 70px;
-  height: 70px;
+  width: 54px;
+  height: 54px;
+}
+
+.trial-rule-card.has-dual-kalpa .trial-kalpa-framed.is-stage {
+  width: 48px;
+  height: 48px;
 }
 
 .trial-kalpa-framed.is-result {
@@ -3338,8 +3413,17 @@ input:focus-visible {
   align-items: center;
   gap: 18px;
   margin-top: 0;
-  padding-top: 12px;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
+}
+
+.trial-rule-card.has-dual-kalpa .trial-rule-kalpa {
+  padding-top: 7px;
+}
+
+.trial-rule-card.has-dual-kalpa .trial-rule-kalpa + .trial-rule-kalpa {
+  padding-top: 7px;
+  border-top-style: dashed;
 }
 
 .trial-rule-kalpa-copy {
@@ -3741,8 +3825,22 @@ input:focus-visible {
   margin-top: clamp(16px, 2.8vh, 26px);
 }
 
+.trial-intro-surface.has-kalpa.has-debug-rule .trial-debug-rule {
+  margin-top: 10px;
+  padding: 9px 14px;
+  gap: 6px 14px;
+}
+
+.trial-intro-surface.has-kalpa.has-debug-rule .trial-debug-rule-controls {
+  gap: 6px;
+}
+
+.trial-intro-surface.has-kalpa.has-debug-rule .trial-debug-rule select {
+  height: 30px;
+}
+
 .trial-intro-surface.has-kalpa.has-debug-rule .trial-intro-actions {
-  margin-top: clamp(14px, 2.2vh, 20px);
+  margin-top: clamp(10px, 1.6vh, 16px);
 }
 
 .trial-start-stage {
@@ -3795,6 +3893,17 @@ input:focus-visible {
       #ba3c33 0%,
       #9a312b 34%,
       #4a2321 70%,
+      #1e201d 100%
+    )
+    1;
+}
+
+.trial-play-screen .progress-stack.has-kalpa.has-dual-kalpa {
+  border-image: linear-gradient(
+      180deg,
+      #8458a0 0%,
+      #6b4584 34%,
+      #382644 70%,
       #1e201d 100%
     )
     1;
@@ -3895,6 +4004,26 @@ input:focus-visible {
     #ab3831 0%,
     #922f29 28%,
     #522321 65%,
+    #222420 100%
+  );
+}
+
+.trial-play-screen .progress-stack.is-trial-boss.has-kalpa.has-dual-kalpa {
+  border-image: linear-gradient(
+      180deg,
+      #9062ae 0%,
+      #704a86 56%,
+      #3e284b 100%
+    )
+    1;
+}
+
+.trial-play-screen .progress-stack.is-trial-boss.has-kalpa.has-dual-kalpa::before {
+  background: linear-gradient(
+    98deg,
+    #774f90 0%,
+    #63407a 28%,
+    #3a2747 65%,
     #222420 100%
   );
 }
@@ -9551,14 +9680,19 @@ input:focus-visible {
   }
 
   .trial-rule-kalpa {
-    grid-template-columns: 68px minmax(0, 1fr);
+    grid-template-columns: 60px minmax(0, 1fr);
     gap: 12px;
-    padding-top: 12px;
+    padding-top: 8px;
   }
 
   .trial-kalpa-framed.is-stage {
-    width: 60px;
-    height: 60px;
+    width: 48px;
+    height: 48px;
+  }
+
+  .trial-rule-card.has-dual-kalpa .trial-kalpa-framed.is-stage {
+    width: 44px;
+    height: 44px;
   }
 
   .trial-kalpa-band.is-inline {

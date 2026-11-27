@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import trialRuleDataJson from "../public/data/trial-rules.json";
 import { GameData, type GameSettings } from "../src/game/data";
+import { GameSession } from "../src/game/session";
 import { buildTrialShareText } from "../src/game/share";
 import {
   TRIAL_CHEQUY_DIRECTIONS,
@@ -16,6 +17,7 @@ import {
   IMPLEMENTED_TRIAL_KALPAS,
   TRIAL_KALPA_DEFINITIONS,
   chooseTrialKalpas,
+  getTrialKalpa,
   isRuleAllowedByKalpas,
   kalpaExpandsToLevel3,
   kalpaHidesTimer,
@@ -1717,5 +1719,316 @@ describe("profundity kalpa mechanics", () => {
     wildcardSession.destroy();
     polySession.destroy();
     pinyinSession.destroy();
+  });
+});
+
+describe("advancement 6-8 progression and multi-answer collection recording", () => {
+  it("shifts all seven stages forward by one star tier on advancement 6 (1, 1, 2, 2, 2, 3, 3)", () => {
+    const data = createSyntheticData();
+    const session = new TrialSession(
+      data,
+      trialSettings(6),
+      () => {},
+      seededRandom(601),
+      true,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { testPreview: false, kalpaEnabled: true },
+    );
+
+    expect(session.state.phase).toBe("kalpa-intro");
+    expect(session.state.kalpaIds).toHaveLength(1);
+    const stageRuleIds = (
+      session as unknown as { stageRuleIds: string[] }
+    ).stageRuleIds;
+    const stageStars = stageRuleIds.map(
+      (ruleId) => trialRulesData.rules[ruleId].stars,
+    );
+    expect(stageStars).toEqual([1, 1, 2, 2, 2, 3, 3]);
+    expect(
+      calculateTrialCrisReward({
+        advancement: 6,
+        clearedStages: 7,
+        cleared: true,
+        perfect: false,
+      }),
+    ).toBe(430);
+    session.destroy();
+  });
+
+  it("reduces all 1-3 star timings by an additive 15% on advancement 7 (0.70 low-star, 0.85 three-star)", () => {
+    const data = createSyntheticData();
+    const session = new TrialSession(
+      data,
+      trialSettings(7),
+      () => {},
+      seededRandom(701),
+      true,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        testPreview: false,
+        kalpaEnabled: true,
+        initialKalpaIds: ["paragon"],
+      },
+    );
+    expect(session.state.kalpaIds).toHaveLength(1);
+    session.proceedFromKalpaIntro();
+    // 1-star rule (tetrarchy): 30 * 0.70 = 21s
+    session.setRuleOverride("tetrarchy");
+    session.beginStage();
+    expect(session.state.timeLimit).toBe(21);
+
+    // 3-star rule (aphantasia): 30 * 0.85 = 25.5 -> 26s
+    const session3 = new TrialSession(
+      data,
+      trialSettings(7),
+      () => {},
+      seededRandom(702),
+      true,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        testPreview: false,
+        kalpaEnabled: true,
+        initialKalpaIds: ["paragon"],
+      },
+    );
+    session3.proceedFromKalpaIntro();
+    session3.setRuleOverride("aphantasia");
+    session3.beginStage();
+    expect(session3.state.timeLimit).toBe(26);
+    expect(
+      calculateTrialCrisReward({
+        advancement: 7,
+        clearedStages: 7,
+        cleared: true,
+        perfect: false,
+      }),
+    ).toBe(520);
+    session.destroy();
+    session3.destroy();
+  });
+
+  it("draws two distinct kalpas on advancement 8 with a guaranteed primary kalpa first and steps through two intro screens", () => {
+    const primaryIds = new Set<TrialKalpaId>([
+      "paragon",
+      "ablation",
+      "bis",
+    ]);
+    const seenFirst = new Set<TrialKalpaId>();
+    const seenSecond = new Set<TrialKalpaId>();
+    for (let seed = 1; seed <= 120; seed += 1) {
+      const drawn = chooseTrialKalpas(2, seededRandom(seed * 17));
+      expect(drawn).toHaveLength(2);
+      expect(primaryIds.has(drawn[0])).toBe(true);
+      expect(drawn[1]).not.toBe(drawn[0]);
+      const fam0 = getTrialKalpa(drawn[0]).family?.id;
+      const fam1 = getTrialKalpa(drawn[1]).family?.id;
+      if (fam0 && fam1) {
+        expect(fam1).not.toBe(fam0);
+      }
+      seenFirst.add(drawn[0]);
+      seenSecond.add(drawn[1]);
+    }
+    expect(seenFirst).toEqual(primaryIds);
+    expect(seenSecond.size).toBeGreaterThanOrEqual(6);
+
+    const data = createSyntheticData();
+    const events: TrialSessionEvent[] = [];
+    const session = new TrialSession(
+      data,
+      trialSettings(8),
+      (_state, event) => {
+        events.push(event);
+      },
+      seededRandom(707),
+      true,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { testPreview: false, kalpaEnabled: true },
+    );
+
+    expect(session.state.phase).toBe("kalpa-intro");
+    expect(session.state.kalpaIds).toHaveLength(2);
+    expect(primaryIds.has(session.state.kalpaIds[0])).toBe(true);
+    expect(session.state.kalpaIntroIndex).toBe(0);
+
+    // First continue advances to the second kalpa intro page.
+    session.proceedFromKalpaIntro();
+    expect(session.state.phase).toBe("kalpa-intro");
+    expect(session.state.kalpaIntroIndex).toBe(1);
+    expect(events[events.length - 1]).toBe("kalpa");
+
+    // Per-slot debug override works independently on slot 1 and slot 0.
+    session.setKalpaOverride("profundity", 1);
+    expect(session.state.kalpaIds[1]).toBe("profundity");
+    expect(session.state.forcedKalpaIds[1]).toBe("profundity");
+    session.setKalpaOverride("bis", 0);
+    expect(session.state.kalpaIds).toEqual(["bis", "profundity"]);
+    expect(session.state.bossesPerStage).toBe(2);
+
+    // Second continue enters stage 1 (1★, shifted by advancement 6+ rule).
+    session.proceedFromKalpaIntro();
+    expect(session.state.phase).toBe("stage-intro");
+    expect(trialRulesData.rules[session.state.ruleId].stars).toBe(1);
+
+    // Clearing all overrides restores the initially drawn pair.
+    session.setKalpaOverride(null);
+    expect(session.state.kalpaIds).toHaveLength(2);
+    expect(primaryIds.has(session.state.kalpaIds[0])).toBe(true);
+    expect(session.state.forcedKalpaIds.every((id) => id === null)).toBe(true);
+    expect(
+      calculateTrialCrisReward({
+        advancement: 8,
+        clearedStages: 7,
+        cleared: true,
+        perfect: false,
+      }),
+    ).toBe(620);
+    session.destroy();
+  });
+
+  it("records only the actual submitted answer in collection on multi-answer questions in Challenge and Trial", () => {
+    const symbols: Record<string, string> = {};
+    for (let i = 1; i <= 30; i += 1) {
+      symbols[String(i)] = String.fromCodePoint(0x4e00 + i);
+    }
+    const chars: Record<string, number[][]> = {
+      明: [[1, 2]],
+      朙: [[1, 2]],
+    };
+    const level1: string[] = ["明", "朙"];
+    let code = 0x6200;
+    for (let i = 0; i < 12; i += 1) {
+      const c2 = String.fromCodePoint(code++);
+      chars[c2] = [[3 + (i % 10), 13 + (i % 10)]];
+      level1.push(c2);
+      const c3 = String.fromCodePoint(code++);
+      chars[c3] = [[3 + (i % 10), 13 + (i % 10), 23 + (i % 7)]];
+      level1.push(c3);
+      const c4 = String.fromCodePoint(code++);
+      chars[c4] = [[3 + (i % 10), 13 + (i % 10), 23 + (i % 7), 1 + (i % 2)]];
+      level1.push(c4);
+    }
+    const data = new GameData(
+      { chars, symbols },
+      {
+        levels: {
+          一级: level1,
+          二级: [],
+          三级: [],
+        },
+      },
+    );
+
+    // Challenge mode: must not record expected answer on question start; only record actual submitted alternate answer.
+    const challengeEncountered: string[] = [];
+    const memoryRecords = {
+      load: () => 0,
+      save: () => {},
+    };
+    const challenge = new GameSession(
+      data,
+      {
+        levels: [1],
+        partsLow: 2,
+        partsHigh: 2,
+        mode: "challenge",
+        difficulty: "standard",
+        trialAdvancement: 0,
+        count: 10,
+        seconds: 40,
+        stageQuestions: 5,
+        stageSize: 1500,
+        stageShift: 300,
+        exEnabled: false,
+        includeSupplementaryChars: true,
+      },
+      memoryRecords,
+      () => {},
+      () => 0,
+      null,
+      true,
+      (char) => {
+        challengeEncountered.push(char);
+      },
+    );
+    expect(challengeEncountered).toEqual([]);
+    const expectedChallenge = challenge.state.current!.char;
+    const altChallenge = challenge.state.current!.accepted.find(
+      (candidate) => candidate !== expectedChallenge,
+    );
+    expect(altChallenge).toBeTruthy();
+    challenge.setDraft(altChallenge!);
+    challenge.submit();
+    expect(challenge.state.feedback).toBe("correct");
+    expect(challengeEncountered).toEqual([altChallenge]);
+    expect(challengeEncountered).not.toContain(expectedChallenge);
+    challenge.destroy();
+
+    // Trial mode: same guarantee — no premature recording, only actual submitted answer recorded.
+    const trialEncountered: string[] = [];
+    const trial = new TrialSession(
+      data,
+      trialSettings(0),
+      () => {},
+      () => 0,
+      true,
+      (char) => {
+        trialEncountered.push(char);
+      },
+      null,
+      trialRulesData,
+    );
+    trial.beginStage();
+    trial.state.skipsRemaining = 50;
+    for (
+      let i = 0;
+      i < 40 && (trial.state.current?.accepted.length ?? 0) < 2;
+      i += 1
+    ) {
+      trial.skipQuestion();
+    }
+    expect(trialEncountered).toEqual([]);
+    const expectedTrial = trial.state.current!.char;
+    const altTrial = trial.state.current!.accepted.find(
+      (candidate) => candidate !== expectedTrial,
+    );
+    expect(altTrial).toBeTruthy();
+    trial.setDraft(altTrial!);
+    trial.submit();
+    expect(trial.state.feedback).toBe("correct");
+    expect(trialEncountered).toEqual([altTrial]);
+    expect(trialEncountered).not.toContain(expectedTrial);
+    trial.destroy();
   });
 });

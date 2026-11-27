@@ -543,7 +543,8 @@ function encodePayload(
       Math.max(-1, Math.round(state.trialHighestCleared)),
     ) + 1,
   );
-  writer.uvarint(state.trialPerfectMask & 0xff);
+  const perfectMaskMax = (1 << (TRIAL_ADVANCEMENT_MAX + 1)) - 1;
+  writer.uvarint(state.trialPerfectMask & perfectMaskMax);
   const result = new Uint8Array(
     new ArrayBuffer(writer.bytes.length),
   );
@@ -612,7 +613,8 @@ function decodePayload(bytes: Uint8Array): CompactSaveState {
   }
   const trialPerfectMask =
     version >= 3 ? reader.uvarint() : 0;
-  if (trialPerfectMask > 0xff) {
+  const perfectMaskMax = (1 << (TRIAL_ADVANCEMENT_MAX + 1)) - 1;
+  if (trialPerfectMask > perfectMaskMax) {
     throw new Error("存档码包含无效的完美通关记录");
   }
   if (reader.remaining !== 0) {

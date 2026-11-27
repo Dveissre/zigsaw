@@ -33,6 +33,7 @@ import type { AssonanceData } from "./assonance";
 import type { WordAnswerData } from "./word-answers";
 import {
   trialAdvancementConfig,
+  trialAdvancementStageStars,
   trialAdvancementTimeMultiplier,
   type TrialAdvancementConfig,
 } from "./trial-advancement";
@@ -393,7 +394,9 @@ export interface TrialState {
   ruleId: string;
   forcedRuleId: string | null;
   kalpaIds: TrialKalpaId[];
+  kalpaIntroIndex: number;
   forcedKalpaId: TrialKalpaId | null;
+  forcedKalpaIds: Array<TrialKalpaId | null>;
   questionsPerStage: number;
   bossesPerStage: number;
   bossIndexInStage: number;
@@ -603,7 +606,7 @@ export function hallraumComponentDiversityWeight(
   return 0.05;
 }
 
-const TRIAL_CRIS_BASE_REWARDS = [100, 150, 180, 220, 280, 350];
+const TRIAL_CRIS_BASE_REWARDS = [100, 150, 180, 220, 280, 350, 430, 520, 620, 620];
 const TRIAL_CRIS_PROGRESS_FACTORS = [
   0,
   0,
@@ -796,6 +799,7 @@ export class TrialSession {
     wordAnswers: WordAnswerData | null = null,
     options: {
       testPreview?: boolean;
+      kalpaEnabled?: boolean;
       initialKalpaIds?: readonly TrialKalpaId[];
     } = {},
   ) {
@@ -809,13 +813,14 @@ export class TrialSession {
       settings.includeSupplementaryChars;
     this.pausePenalty = pausePenalty;
     this.testPreview = Boolean(options.testPreview);
+    const kalpaEnabled = options.kalpaEnabled ?? this.testPreview;
     this.onEncounter = onEncounter;
     this.crisLedger = crisLedger;
     this.rules = rules;
     const drawnKalpaIds: TrialKalpaId[] =
       options.initialKalpaIds !== undefined
         ? [...options.initialKalpaIds]
-        : this.testPreview && this.advancement.kalpaCount > 0
+        : kalpaEnabled && this.advancement.kalpaCount > 0
           ? chooseTrialKalpas(
               this.advancement.kalpaCount,
               this.random,
@@ -851,7 +856,12 @@ export class TrialSession {
       ruleId: this.stageRuleIds[0],
       forcedRuleId: null,
       kalpaIds: [...drawnKalpaIds],
+      kalpaIntroIndex: 0,
       forcedKalpaId: null,
+      forcedKalpaIds: Array.from(
+        { length: Math.max(1, drawnKalpaIds.length, this.advancement.kalpaCount) },
+        () => null,
+      ),
       questionsPerStage:
         this.advancement.normalQuestionsPerStage,
       bossesPerStage:
@@ -894,6 +904,10 @@ export class TrialSession {
     }
     return chooseTrialStageRuleIds(this.rules, this.random, {
       testPreview: this.testPreview,
+      stageStars: trialAdvancementStageStars(
+        this.rules.stageStars,
+        this.advancement,
+      ),
       allowRule: (rule) =>
         isRuleAllowedByKalpas(kalpaIds, rule),
     });
@@ -903,27 +917,66 @@ export class TrialSession {
     if (this.state.phase !== "kalpa-intro") {
       return;
     }
+    if (
+      this.state.kalpaIntroIndex + 1 <
+      this.state.kalpaIds.length
+    ) {
+      this.state.kalpaIntroIndex += 1;
+      this.emit("kalpa");
+      return;
+    }
     this.state.phase = "stage-intro";
     this.emit();
   }
 
-  setKalpaOverride(kalpaId: TrialKalpaId | null): void {
+  setKalpaOverride(
+    kalpaId: TrialKalpaId | null,
+    slotIndex?: number,
+  ): void {
     if (
       this.state.phase !== "kalpa-intro" &&
       this.state.phase !== "stage-intro"
     ) {
       return;
     }
-    if (kalpaId === null) {
-      this.state.forcedKalpaId = null;
-      this.state.kalpaIds = [...this.initialKalpaIds];
-    } else {
-      if (!isTrialKalpaId(kalpaId)) {
-        throw new Error(`Unknown trial kalpa: ${kalpaId}`);
-      }
-      this.state.forcedKalpaId = kalpaId;
-      this.state.kalpaIds = [kalpaId];
+    if (kalpaId !== null && !isTrialKalpaId(kalpaId)) {
+      throw new Error(`Unknown trial kalpa: ${kalpaId}`);
     }
+    const slotCount = Math.max(
+      1,
+      this.initialKalpaIds.length,
+      this.advancement.kalpaCount,
+      this.state.forcedKalpaIds.length,
+      slotIndex !== undefined ? slotIndex + 1 : 1,
+    );
+    const nextForced: Array<TrialKalpaId | null> = Array.from(
+      { length: slotCount },
+      (_, index) => this.state.forcedKalpaIds[index] ?? null,
+    );
+    if (kalpaId === null && slotIndex === undefined) {
+      nextForced.fill(null);
+    } else {
+      const targetSlot = Math.max(
+        0,
+        Math.floor(slotIndex ?? 0),
+      );
+      nextForced[targetSlot] = kalpaId;
+    }
+    this.state.forcedKalpaIds = nextForced;
+    this.state.forcedKalpaId = nextForced[0] ?? null;
+    const resolved: TrialKalpaId[] = [];
+    for (let index = 0; index < slotCount; index += 1) {
+      const candidate =
+        nextForced[index] ?? this.initialKalpaIds[index] ?? null;
+      if (candidate && !resolved.includes(candidate)) {
+        resolved.push(candidate);
+      }
+    }
+    this.state.kalpaIds = resolved;
+    this.state.kalpaIntroIndex = Math.min(
+      this.state.kalpaIntroIndex,
+      Math.max(0, resolved.length - 1),
+    );
     this.state.bossesPerStage =
       1 + kalpaExtraBossCount(this.state.kalpaIds);
     this.stageRuleIds = this.pickStageRuleIds(
@@ -4723,21 +4776,6 @@ export class TrialSession {
       TRIAL_NORMAL_SECONDS,
       this.activeRule().timing.normalMultiplier,
     );
-    const wordRecipe =
-      choice.composition?.recipes[0] ??
-      choice.assonance?.recipes[0] ??
-      choice.dissonance?.recipes[0];
-    if (wordRecipe) {
-      [...this.state.current.char].forEach((char, index) => {
-        this.recordEncounter(char, wordRecipe[index] ?? []);
-      });
-    } else {
-      this.recordEncounter(
-        this.state.current.char,
-        this.state.current.answerWay,
-        this.state.current.displayChar,
-      );
-    }
     this.startTimer();
     this.emit();
   }
@@ -5126,13 +5164,6 @@ export class TrialSession {
       TRIAL_BOSS_SECONDS,
       rule.timing.bossMultiplier,
     );
-    choices.forEach((choice, index) => {
-      this.recordEncounter(
-        choice.char,
-        ways[index],
-        choice.displayChar,
-      );
-    });
     this.startTimer();
     this.emit();
   }
@@ -5203,9 +5234,6 @@ export class TrialSession {
       TRIAL_BOSS_SECONDS,
       rule.timing.bossMultiplier,
     );
-    plan.chars.forEach((char, index) => {
-      this.recordEncounter(char, plan.ways[index]);
-    });
     this.startTimer();
     this.emit();
   }
@@ -5280,12 +5308,6 @@ export class TrialSession {
       TRIAL_BOSS_SECONDS,
       rule.timing.bossMultiplier,
     );
-    groups.forEach((group, index) => {
-      this.recordEncounter(
-        group.answers[0].char,
-        expectedWays[index],
-      );
-    });
     this.startTimer();
     this.emit();
   }
@@ -5360,9 +5382,6 @@ export class TrialSession {
       TRIAL_BOSS_SECONDS,
       rule.timing.bossMultiplier,
     );
-    expectedAnswers.forEach((char, index) => {
-      this.recordEncounter(char, picked.recipe[index]);
-    });
     this.startTimer();
     this.emit();
   }
@@ -5437,9 +5456,6 @@ export class TrialSession {
       TRIAL_BOSS_SECONDS,
       rule.timing.bossMultiplier,
     );
-    expectedAnswers.forEach((char, index) => {
-      this.recordEncounter(char, picked.recipe[index]);
-    });
     this.startTimer();
     this.emit();
   }
@@ -5532,19 +5548,28 @@ export class TrialSession {
       TRIAL_BOSS_SECONDS,
       rule.timing.bossMultiplier,
     );
-    expectedAnswers.forEach((char, index) => {
-      this.recordEncounter(char, picked!.recipe[index]);
-    });
     this.startTimer();
     this.emit();
   }
 
-  private recordEncounter(
-    char: string,
-    way: number[],
-    _displayChar?: string,
+  private recordEncounterText(
+    text: string,
+    fallbackWay: readonly number[],
   ): void {
-    this.onEncounter(char, way);
+    const chars = [...text];
+    if (chars.length === 1) {
+      const char = chars[0];
+      const way =
+        this.data.ways.get(char)?.[0] ?? [...fallbackWay];
+      this.onEncounter(char, way);
+      return;
+    }
+    for (const char of chars) {
+      const way = this.data.ways.get(char)?.[0];
+      if (way) {
+        this.onEncounter(char, way);
+      }
+    }
   }
 
   private pickBossPrefabricationGroups(
@@ -8306,6 +8331,7 @@ export class TrialSession {
       ok,
       meta: this.metaFor(recordedAnswer),
     });
+    this.recordEncounterText(recordedAnswer, recordedWay);
   }
 
   private recordBoss(ok: boolean, given?: string): void {
@@ -8395,6 +8421,9 @@ export class TrialSession {
       ok,
       meta,
     });
+    for (const detail of answerDetails) {
+      this.recordEncounterText(detail.char, detail.answerWay);
+    }
   }
 
   private displayCharForBossAnswer(
@@ -9776,7 +9805,6 @@ export class TrialSession {
     slot.questionNumber = questionNumber;
     slot.remaining = TRIAL_NORMAL_SECONDS;
     slot.timeLimit = TRIAL_NORMAL_SECONDS;
-    this.recordEncounter(plan.char, plan.way);
   }
 
   private createFugueBossState(
@@ -9832,14 +9860,6 @@ export class TrialSession {
     slot.timeLimit = TRIAL_BOSS_SECONDS;
     slot.feedback = "";
     slot.revealing = false;
-    for (const char of boss.expectedAnswers) {
-      this.recordEncounter(
-        char,
-        boss.expectedWays[
-          boss.expectedAnswers.indexOf(char)
-        ],
-      );
-    }
     this.fugueDeadlines[slotIndex] =
       performance.now() + TRIAL_BOSS_SECONDS * 1000;
   }
@@ -9886,6 +9906,7 @@ export class TrialSession {
       ok: true,
       meta: this.metaFor(answer),
     });
+    this.recordEncounterText(answer, slot.current.answerWay);
   }
 
   private recordFugueBoss(slot: FugueSlotState): void {
@@ -9946,6 +9967,12 @@ export class TrialSession {
         .map((char) => this.metaFor(char))
         .join(" · "),
     });
+    for (const submission of boss.pendingSubmissions) {
+      this.recordEncounterText(
+        submission.answer,
+        submission.componentUses.map((use) => use.symbolId),
+      );
+    }
   }
 
   private recordFugueQuestionTime(

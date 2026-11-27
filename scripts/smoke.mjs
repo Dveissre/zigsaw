@@ -734,10 +734,13 @@ try {
   );
   await advancedCorner.click();
   assert.equal(
-    await page.getByText("每题秒数", { exact: true }).isVisible(),
-    false,
+    await page.getByText("每题秒数", { exact: true }).count(),
+    0,
   );
-  await page.getByText("题/阶段", { exact: true }).waitFor();
+  assert.equal(
+    await page.getByText("题/阶段", { exact: true }).count(),
+    0,
+  );
   const stableStartLayout = await page.evaluate(() => {
     const top = (selector) =>
       document.querySelector(selector)?.getBoundingClientRect().top ?? -1;
@@ -814,7 +817,7 @@ try {
   const markerLeft = await page.locator("[data-range-marker-low]").evaluate(
     (element) => element.getBoundingClientRect().x,
   );
-  const stepperLeft = await page.locator("#game-seconds").evaluate(
+  const stepperLeft = await page.locator("#game-count").evaluate(
     (element) => element.closest(".stepper")?.getBoundingClientRect().x ?? -1,
   );
   assert.ok(Math.abs(sliderLeft - stepperLeft) <= 1);
@@ -826,19 +829,20 @@ try {
     "13px",
   );
 
-  await page.getByRole("button", { name: "增加五秒" }).click();
-  assert.equal(await page.locator("#game-seconds").inputValue(), "45");
-  await page.getByRole("button", { name: "减少五秒" }).click();
-  assert.equal(await page.locator("#game-seconds").inputValue(), "40");
+  await page.getByRole("button", { name: "增加题数" }).click();
+  assert.equal(await page.locator("#game-count").inputValue(), "11");
+  await page.getByRole("button", { name: "减少题数" }).click();
+  assert.equal(await page.locator("#game-count").inputValue(), "10");
 
   await page.evaluate(() =>
     sessionStorage.setItem("zigsaw.debug.unlocked", "1"),
   );
   await page.getByRole("button", { name: "调试入口" }).click();
+  assert.equal(await page.locator("#game-seconds").count(), 0);
   await page.getByRole("button", { name: "挑战", exact: true }).click();
   assert.equal(
-    await page.getByText("题/阶段", { exact: true }).isVisible(),
-    false,
+    await page.getByText("题/阶段", { exact: true }).count(),
+    0,
   );
   await page.getByRole("button", { name: /调试入口/ }).waitFor();
   assert.equal(await page.getByText("级别", { exact: true }).isVisible(), false);
@@ -871,6 +875,16 @@ try {
       .getByRole("button", { name: "开始", exact: true })
       .click();
     await collectionAtlas.locator(".part").first().waitFor();
+    // Collection must not record expected answer prematurely before answering or revealing.
+    const preAnswerCount = await collectionAtlas.evaluate(() => {
+      const raw = localStorage.getItem("zigsaw.collection.v2");
+      return raw ? Object.keys(JSON.parse(raw).chars).length : 0;
+    });
+    assert.equal(preAnswerCount, 0);
+    await collectionAtlas
+      .locator("[data-surrender]")
+      .click();
+    await collectionAtlas.locator(".reveal strong").waitFor();
     const collectedSample = await collectionAtlas.evaluate(() => {
       const raw = localStorage.getItem("zigsaw.collection.v2");
       const chars = raw ? JSON.parse(raw).chars : {};
@@ -1381,15 +1395,17 @@ try {
   await page.getByRole("button", { name: "返回", exact: true }).click();
   await page.getByRole("button", { name: "挑战", exact: true }).click();
   assert.equal(
-    await page.getByText("题/阶段", { exact: true }).isVisible(),
-    false,
+    await page.getByText("题/阶段", { exact: true }).count(),
+    0,
   );
   await page.evaluate(() =>
     sessionStorage.setItem("zigsaw.debug.unlocked", "1"),
   );
   await page.getByRole("button", { name: /调试入口/ }).click();
-  await page.getByText("题/阶段", { exact: true }).waitFor();
-  await page.locator("#stage-questions").fill("2");
+  assert.equal(
+    await page.getByText("题/阶段", { exact: true }).count(),
+    0,
+  );
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".play-screen").waitFor();
   assert.match(await page.locator(".question-progress").innerText(), /阶段1 · 第1题/);
@@ -1407,10 +1423,16 @@ try {
     await page.getByRole("button", { name: "提交" }).click();
   };
 
-  await answerChallengeQuestion();
-  await page.waitForFunction(() =>
-    document.querySelector(".play-hud")?.textContent?.includes("阶段1 · 第2题"),
-  );
+  for (let q = 1; q <= 4; q += 1) {
+    await answerChallengeQuestion();
+    await page.waitForFunction(
+      (next) =>
+        document
+          .querySelector(".play-hud")
+          ?.textContent?.includes(`阶段1 · 第${next}题`),
+      q + 1,
+    );
+  }
   await answerChallengeQuestion();
   await page.locator(".reveal strong").waitFor();
   assert.equal(
@@ -1444,7 +1466,7 @@ try {
     1,
   );
   await page.waitForFunction(() =>
-    document.querySelector(".play-hud")?.textContent?.includes("阶段2 · 第3题"),
+    document.querySelector(".play-hud")?.textContent?.includes("阶段2 · 第6题"),
   );
   assert.equal(
     await page.locator(".progress-stack.is-stage-clear").count(),
@@ -1459,7 +1481,7 @@ try {
   assert.match(await page.locator(".stage-rank").innerText(), /#301-1800/);
   await answerChallengeQuestion();
   await page.waitForFunction(() =>
-    document.querySelector(".play-hud")?.textContent?.includes("阶段2 · 第4题"),
+    document.querySelector(".play-hud")?.textContent?.includes("阶段2 · 第7题"),
   );
   assert.equal(
     await page
@@ -1566,21 +1588,21 @@ try {
     await page.locator(".result-header h1").innerText(),
     "挑战结束",
   );
-  assert.match(await page.locator(".record-row").innerText(), /纪录：3/);
+  assert.match(await page.locator(".record-row").innerText(), /纪录：6/);
   assert.match(
     await page.locator(".result-score").innerText(),
-    /普通 · 阶段2 · 3题 · 平均\d+\.\ds/,
+    /普通 · 阶段2 · 6题 · 平均\d+\.\ds/,
   );
-  assert.equal(await page.locator(".result-cris strong").innerText(), "+4");
+  assert.equal(await page.locator(".result-cris strong").innerText(), "+5");
   assert.equal(
     await page.locator(".corner-cris").evaluate(
       (element) =>
         element.querySelector("input")?.value ??
         element.querySelector("strong")?.textContent?.trim(),
     ),
-    "4",
+    "5",
   );
-  assert.equal(await page.locator(".review-result.is-correct").count(), 3);
+  assert.equal(await page.locator(".review-result.is-correct").count(), 6);
   assert.equal(await page.locator(".review-result.is-wrong").count(), 1);
   assert.equal(await page.locator(".review-list li.is-error").count(), 1);
   assert.deepEqual(
@@ -1630,7 +1652,7 @@ try {
     copiedShareLines[0],
     "◈ ZIGSAW - 挑战 - 普通",
   );
-  assert.equal(copiedShareLines[1], "🌱 3 题﹫阶段 2");
+  assert.equal(copiedShareLines[1], "🌱 6 题﹫阶段 2");
   assert.match(
     copiedShareLines[2],
     /^(⚡|💫|🕒|⏳) 平均用时 \d+\.\ds$/,
@@ -1669,7 +1691,7 @@ try {
   assert.equal(await shareToast.isHidden(), true);
   assert.equal(
     await page.locator(".review-list li.is-error").evaluate(
-      (card) => getComputedStyle(card).borderTopWidth,
+      (card) => getComputedStyle(card).borderBottomWidth,
     ),
     "1px",
   );
@@ -1678,14 +1700,14 @@ try {
       localStorage.getItem("zigsaw.records.v1"),
     ),
     JSON.stringify({
-      "challenge|difficulty=standard|questions=2|size=1500|shift=300|seconds=40|ex=1": 3,
+      "challenge|difficulty=standard|questions=5|size=1500|shift=300|seconds=40|ex=1": 6,
     }),
   );
 
   await page.getByRole("button", { name: "返回", exact: true }).click();
   assert.equal(
     await page.locator("[data-start-record]").innerText(),
-    "纪录：3",
+    "纪录：6",
   );
   await page.getByRole("button", { name: "练习", exact: true }).click();
   await page.getByRole("button", { name: "无尽模式", exact: true }).click();
@@ -1695,10 +1717,7 @@ try {
     await page.locator("[data-start-record]").isHidden(),
     true,
   );
-  if (!(await page.locator("#game-seconds").isVisible())) {
-    await page.getByRole("button", { name: /调试入口/ }).click();
-  }
-  await page.locator("#game-seconds").fill("5");
+  assert.equal(await page.locator("#game-seconds").count(), 0);
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".play-screen").waitFor();
   const endlessDisplayedParts = await readDisplayedParts();
@@ -1710,13 +1729,8 @@ try {
   await page.waitForFunction(() =>
     document.querySelector(".play-hud")?.textContent?.includes("第 2 题"),
   );
-  await page.locator(".parts.is-tense").waitFor();
-  await page.getByRole("button", { name: "结算" }).waitFor({ timeout: 7000 });
-  assert.match(
-    (await page.locator("[data-timer-ring]").getAttribute("aria-label")) ??
-      "",
-    /剩余 0 秒/,
-  );
+  await page.locator("[data-surrender]").click();
+  await page.getByRole("button", { name: "结算" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "下一题" }).count(), 0);
   assert.equal(await page.locator("[data-pause]").count(), 0);
   assert.equal(await page.locator("[data-surrender]").count(), 0);
@@ -1957,20 +1971,41 @@ try {
     .getByRole("button", { name: "返回", exact: true })
     .click();
   await page.getByRole("button", { name: "试炼", exact: true }).click();
-  await page.locator("[data-trial-difficulty-value='5']").click();
-  await page.waitForFunction(
-    () =>
-      document.querySelector("[data-trial-difficulty]")?.dataset
-        .activeTrialDifficulty === "5",
+  assert.equal(
+    await page.locator("[data-trial-base-rules-toggle]").innerText(),
+    "基础试炼规则",
   );
   assert.equal(
-    await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
-    "尚未开放",
-  );
-  assert.equal(
-    await page.locator(".start-button[type='submit']").isDisabled(),
+    await page.locator("[data-trial-base-rules-body]").isHidden(),
     true,
   );
+  await page.locator("[data-trial-base-rules-toggle]").click();
+  assert.equal(
+    await page.locator("[data-trial-base-rules-body]").isHidden(),
+    false,
+  );
+  await page.locator("[data-trial-base-rules-toggle]").click();
+  assert.equal(
+    await page.locator("[data-trial-base-rules-body]").isHidden(),
+    true,
+  );
+  for (const lockedAdv of ["5", "6", "7", "8", "9"]) {
+    await page.locator(`[data-trial-difficulty-value='${lockedAdv}']`).click();
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector("[data-trial-difficulty]")?.dataset
+          .activeTrialDifficulty === expected,
+      lockedAdv,
+    );
+    assert.equal(
+      await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+      "尚未开放",
+    );
+    assert.equal(
+      await page.locator(".start-button[type='submit']").isDisabled(),
+      true,
+    );
+  }
   await page.locator("[data-trial-difficulty-value='0']").click();
   await page.waitForFunction(
     () =>
@@ -2279,6 +2314,11 @@ try {
   await page.goto(testPageUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
   await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".trial-kalpa-screen").waitFor();
   if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
@@ -2315,6 +2355,11 @@ try {
   await page.goto(testPageUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
   await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".trial-kalpa-screen").waitFor();
   if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
@@ -2347,6 +2392,11 @@ try {
   await page.goto(testPageUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
   await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".trial-kalpa-screen").waitFor();
   if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
@@ -2383,6 +2433,11 @@ try {
   await page.goto(testPageUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
   await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".trial-kalpa-screen").waitFor();
   if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
@@ -2412,6 +2467,11 @@ try {
   await page.goto(testPageUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
   await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".trial-kalpa-screen").waitFor();
   if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
@@ -2446,6 +2506,11 @@ try {
   await page.goto(testPageUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
   await page.locator("[data-trial-difficulty-value='0']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "0",
+  );
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".trial-intro-surface").waitFor();
   await page.locator("[data-trial-rule-override]").selectOption("outland-water");
@@ -2536,6 +2601,11 @@ try {
   await page.goto(testPageUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
   await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
   await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.locator(".trial-kalpa-screen").waitFor();
   if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
@@ -2573,6 +2643,101 @@ try {
   );
   assert.equal(await page.locator(".trial-rule-synergy").count(), 0);
 
+  // Verify Advancement 6 (shifted stage stars), Advancement 7 (-15% time), Advancement 8 (dual kalpas, purple-black HUD), and Advancement 9 (unavailable even in debug).
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='6']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "6",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='stageStars']").innerText(),
+    "每幕的制限星级向前移动一幕",
+  );
+  await page.locator("[data-trial-difficulty-value='7']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "7",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='timingModifier']").innerText(),
+    "作答时间减少 15%",
+  );
+  await page.locator("[data-trial-difficulty-value='9']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "9",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+    "尚未开放",
+  );
+  assert.equal(
+    await page.locator(".start-button[type='submit']").isDisabled(),
+    true,
+  );
+  await page.locator("[data-trial-difficulty-value='6']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "6",
+  );
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  assert.notEqual(
+    await page.locator(".trial-rule-title strong").innerText(),
+    "无制限",
+  );
+
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='8']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "8",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='kalpa']").innerText(),
+    "获得 2 项劫灰",
+  );
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen[data-trial-kalpa-step='1/2']").waitFor();
+  const firstKalpaName = await page.locator(".trial-kalpa-name").innerText();
+  assert.ok(
+    ["完璧", "烧蚀", "再演"].includes(firstKalpaName),
+    `expected first kalpa on advancement 8 to be primary, got ${firstKalpaName}`,
+  );
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-kalpa-screen[data-trial-kalpa-step='2/2']").waitFor();
+  const secondKalpaName = await page.locator(".trial-kalpa-name").innerText();
+  assert.notEqual(secondKalpaName, firstKalpaName);
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  assert.equal(await page.locator(".trial-rule-kalpa").count(), 2);
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-trial-answer]").waitFor();
+  assert.equal(
+    await page.locator(".progress-stack.has-kalpa.has-dual-kalpa").count(),
+    1,
+  );
+  const dualHudBorder = await page
+    .locator(".progress-stack.has-kalpa.has-dual-kalpa")
+    .evaluate((el) => getComputedStyle(el).borderImageSource);
+  assert.match(dualHudBorder, /rgb\(132,\s*88,\s*160\)/);
+  await page.getByRole("button", { name: "中止", exact: true }).click();
+  await page.locator(".answer-stage.is-miss").waitFor();
+  await page.getByRole("button", { name: "结算", exact: true }).click();
+  await page.locator(".trial-result-screen").waitFor();
+  assert.equal(await page.locator(".trial-result-kalpa").count(), 2);
+
+  // Main page `/` with debug unlocked can enter Advancements 5/6/7 while keeping previewOnly rules hidden.
   await page.goto(targetUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
   await page.locator("[data-trial-difficulty-value='5']").click();
@@ -2582,16 +2747,12 @@ try {
         .activeTrialDifficulty === "5",
   );
   assert.equal(
-    await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
-    "尚未开放",
-  );
-  await page.locator("[data-trial-difficulty-value='0']").click();
-  await page.waitForFunction(
-    () =>
-      document.querySelector("[data-trial-difficulty]")?.dataset
-        .activeTrialDifficulty === "0",
+    await page.locator("[data-trial-advancement-note='kalpa']").innerText(),
+    "获得 1 项劫灰",
   );
   await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  await page.locator("[data-trial-kalpa-continue]").click();
   await page.locator(".trial-intro-surface").waitFor();
   if (!(await page.locator("[data-trial-rule-override]").isVisible())) {
     await page.getByRole("button", { name: /调试入口/ }).click();
@@ -2604,10 +2765,45 @@ try {
     await page.locator("[data-trial-rule-override] option[value='zoetrope']").count(),
     0,
   );
+  await page.goto(targetUrl, { waitUntil: "networkidle" });
+  await page.evaluate(() => sessionStorage.removeItem("zigsaw.debug.unlocked"));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
   assert.equal(
-    await page.locator("[data-trial-kalpa-override]").count(),
-    0,
+    await page.locator("[data-trial-base-rules-toggle]").innerText(),
+    "基础试炼规则",
   );
+  assert.equal(
+    await page.locator("[data-trial-base-rules-body]").isHidden(),
+    true,
+  );
+  await page.locator("[data-trial-base-rules-toggle]").click();
+  assert.equal(
+    await page.locator("[data-trial-base-rules-body]").isHidden(),
+    false,
+  );
+  await page.locator("[data-trial-base-rules-toggle]").click();
+  assert.equal(
+    await page.locator("[data-trial-base-rules-body]").isHidden(),
+    true,
+  );
+  for (const lockedAdv of ["5", "6", "7", "8", "9"]) {
+    await page.locator(`[data-trial-difficulty-value='${lockedAdv}']`).click();
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector("[data-trial-difficulty]")?.dataset
+          .activeTrialDifficulty === expected,
+      lockedAdv,
+    );
+    assert.equal(
+      await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+      "尚未开放",
+    );
+    assert.equal(
+      await page.locator(".start-button[type='submit']").isDisabled(),
+      true,
+    );
+  }
   assert.deepEqual(errors, []);
   console.log(
     "smoke: settings, tutorial, game modes, trial flow, reveal, details and responsive layout OK",

@@ -202,6 +202,7 @@ export class GameSession {
   private readonly random: () => number;
   private readonly crisLedger: CrisLedger | null;
   private readonly experimentalPlay: boolean;
+  private readonly onEncounter: (char: string, way: number[]) => void;
   private pool: string[] = [];
   private usedBags = new Set<string>();
   private usedChars = new Set<string>();
@@ -226,6 +227,7 @@ export class GameSession {
     random: () => number = Math.random,
     crisLedger: CrisLedger | null = null,
     experimentalPlay = false,
+    onEncounter: (char: string, way: number[]) => void = () => {},
   ) {
     this.data = data;
     this.records = records;
@@ -233,6 +235,7 @@ export class GameSession {
     this.random = random;
     this.crisLedger = crisLedger;
     this.experimentalPlay = experimentalPlay;
+    this.onEncounter = onEncounter;
     this.state = {
       phase: "playing",
       settings: structuredClone(settings),
@@ -608,6 +611,7 @@ export class GameSession {
     this.state.revealMeta = this.metaFor(current.char);
     this.state.advanceLabel = "";
     this.currentRecorded = false;
+    this.recordEncounter(current.char, current.symbolIds);
     this.advanceId = setTimeout(() => {
       this.advanceId = null;
       this.advance();
@@ -649,6 +653,7 @@ export class GameSession {
     this.clearTimers();
     this.state.correctCount += 1;
     this.recordCurrent(true, answer, answer);
+    this.recordEncounter(answer, this.state.current.symbolIds);
     this.grantChallengeProgressReward();
     this.state.revealing = true;
     this.state.feedback = "correct";
@@ -708,6 +713,10 @@ export class GameSession {
     this.clearTimers();
     this.state.paused = false;
     this.recordCurrent(false, this.state.draft);
+    this.recordEncounter(
+      this.state.current.char,
+      this.state.current.symbolIds,
+    );
     const practice = this.state.settings.mode === "normal";
     this.revealCurrent(
       this.experimentalPlay || !practice ? "结算" : "继续",
@@ -818,6 +827,10 @@ export class GameSession {
     }
     this.clearTimers();
     this.recordCurrent(false, this.state.draft);
+    this.recordEncounter(
+      this.state.current.char,
+      this.state.current.symbolIds,
+    );
     const practice = this.state.settings.mode === "normal";
     this.revealCurrent(
       practice ? "继续" : "结算",
@@ -873,6 +886,17 @@ export class GameSession {
         this.state.settings.mode === "challenge" &&
         this.challengeBounds().isEx,
     });
+  }
+
+  private recordEncounter(
+    char: string,
+    fallbackWay: number[],
+  ): void {
+    if (this.state.settings.mode !== "challenge") {
+      return;
+    }
+    const way = this.data.ways.get(char)?.[0] ?? fallbackWay;
+    this.onEncounter(char, way);
   }
 
   private metaFor(char: string): string {

@@ -259,5 +259,15 @@ describe("compact beta save code", () => {
     const code = await encodeSaveCode(state);
     const decoded = await decodeSaveCode(code);
     expect(decoded.seenChars).toEqual(["上", "二", "台"]);
+
+    // Advancement 0..9 perfect mask (up to 10 bits, 0x3ff) round-trips cleanly.
+    const highAdvCode = await encodeSaveCode({
+      ...state,
+      trialHighestCleared: 8,
+      trialPerfectMask: (1 << 8) | (1 << 5) | 1,
+    });
+    const highAdvDecoded = await decodeSaveCode(highAdvCode);
+    expect(highAdvDecoded.trialHighestCleared).toBe(8);
+    expect(highAdvDecoded.trialPerfectMask).toBe((1 << 8) | (1 << 5) | 1);
   });
 });

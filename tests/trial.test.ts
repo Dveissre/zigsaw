@@ -1395,10 +1395,22 @@ describe("trial session", () => {
     expect(trialAdvancementConfig(6)).toEqual({
       ...trialAdvancementConfig(5),
       level: 6,
+      stageStarShift: 1,
     });
     expect(trialAdvancementConfig(7)).toEqual({
-      ...trialAdvancementConfig(5),
+      ...trialAdvancementConfig(6),
       level: 7,
+      threeStarTimeMultiplier: 0.85,
+      lowStarTimeMultiplier: 0.7,
+    });
+    expect(trialAdvancementConfig(8)).toEqual({
+      ...trialAdvancementConfig(7),
+      level: 8,
+      kalpaCount: 2,
+    });
+    expect(trialAdvancementConfig(9)).toEqual({
+      ...trialAdvancementConfig(8),
+      level: 9,
     });
     expect(
       trialAdvancementTimeMultiplier(
@@ -2802,12 +2814,7 @@ describe("trial session", () => {
     expect(trial.state.current?.accepted).toEqual([
       trial.state.current?.char,
     ]);
-    expect(encountered).toContain(
-      trial.state.current?.char,
-    );
-    expect(encountered).not.toContain(
-      trial.state.current?.displayChar,
-    );
+    expect(encountered).toEqual([]);
     const normalAnswer = trial.state.current?.char ?? "";
     const normalDisplayChar =
       trial.state.current?.displayChar;
@@ -2815,6 +2822,8 @@ describe("trial session", () => {
     trial.submit();
     expect(trial.state.feedback).toBe("correct");
     expect(trial.state.revealAnswer).toBe(normalAnswer);
+    expect(encountered).toContain(normalAnswer);
+    expect(encountered).not.toContain(normalDisplayChar);
     expect(
       trial.state.history[0].answerDetails[0].displayChar,
     ).toBe(normalDisplayChar);
@@ -2826,18 +2835,19 @@ describe("trial session", () => {
     expect(
       trial.state.boss?.expectedDisplayChars,
     ).toHaveLength(2);
-    expect(new Set(encountered)).toEqual(
-      new Set([
-        normalAnswer,
-        ...(trial.state.boss?.expectedAnswers ?? []),
-      ]),
-    );
+    expect(new Set(encountered)).toEqual(new Set([normalAnswer]));
     expect(trial.state.boss?.initialCards).toHaveLength(6);
     trial.setDraft(
       trial.state.boss?.expectedAnswers.join("") ?? "",
     );
     trial.submit();
     expect(trial.state.feedback).toBe("correct");
+    expect(new Set(encountered)).toEqual(
+      new Set([
+        normalAnswer,
+        ...(trial.state.boss?.expectedAnswers ?? []),
+      ]),
+    );
     expect(
       trial.state.history[1].answerDetails.map(
         (detail) => detail.char,
@@ -4154,6 +4164,9 @@ describe("trial session", () => {
     (
       compTrial as unknown as { showNormalQuestion: () => void }
     ).showNormalQuestion();
+    expect(compEncountered).toEqual([]);
+    compTrial.setDraft(compTrial.state.current!.char);
+    compTrial.submit();
     expect(compEncountered).toEqual([
       ["上", [1, 2]],
       ["台", [3, 4]],
@@ -4185,6 +4198,9 @@ describe("trial session", () => {
       (
         trial as unknown as { showNormalQuestion: () => void }
       ).showNormalQuestion();
+      expect(encountered).toEqual([]);
+      trial.setDraft(trial.state.current!.char);
+      trial.submit();
       expect(encountered.length).toBeGreaterThanOrEqual(2);
       expect(
         encountered.every(([char]) => [...char].length === 1),
@@ -5771,11 +5787,10 @@ describe("trial session", () => {
     expect(trial.state.boss?.submissionCount).toBe(0);
     const expected = trial.state.boss?.expectedAnswers ?? ["", ""];
     expect(expected[0]).not.toBe(expected[1]);
-    expect(
-      trial.state.boss?.expectedWays.map((way) => way.length),
-    ).toEqual(bossLengths);
-    expect(bossLengths).toHaveLength(2);
-    for (const length of bossLengths) {
+    const actualLengths =
+      trial.state.boss?.expectedWays.map((way) => way.length) ?? [];
+    expect(actualLengths).toHaveLength(2);
+    for (const length of actualLengths) {
       expect(length).toBeGreaterThanOrEqual(
         TRIAL_BOSS_CHAR_MIN_PARTS,
       );
@@ -5783,10 +5798,10 @@ describe("trial session", () => {
         TRIAL_BOSS_CHAR_MAX_PARTS,
       );
     }
-    expect(bossLengths[0] + bossLengths[1]).toBeGreaterThanOrEqual(
+    expect(actualLengths[0] + actualLengths[1]).toBeGreaterThanOrEqual(
       TRIAL_BOSS_MIN_PARTS,
     );
-    expect(bossLengths[0] + bossLengths[1]).toBeLessThanOrEqual(
+    expect(actualLengths[0] + actualLengths[1]).toBeLessThanOrEqual(
       TRIAL_BOSS_MAX_PARTS,
     );
   });
@@ -5795,23 +5810,20 @@ describe("trial session", () => {
     const data = createData();
     const seenLengths = new Set<number>();
     for (let seed = 1; seed <= 80; seed += 1) {
-      const bossLengths: number[] = [];
       const trial = new TrialSession(
         data,
         settings,
         () => {},
         seededRandom(seed),
         false,
-        (_char, way) => {
-          bossLengths.push(way.length);
-        },
       );
       trial.beginStage();
-      bossLengths.length = 0;
       (
         trial as unknown as { startBoss: () => void }
       ).startBoss();
-      bossLengths.forEach((length) => seenLengths.add(length));
+      trial.state.boss?.expectedWays.forEach((way) =>
+        seenLengths.add(way.length),
+      );
       trial.destroy();
     }
     expect([...seenLengths].sort()).toEqual([2, 3, 4, 5, 6]);

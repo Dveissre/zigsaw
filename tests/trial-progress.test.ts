@@ -63,7 +63,7 @@ describe("trial advancement progress", () => {
       TRIAL_PROGRESS_STORAGE_KEY,
       JSON.stringify({ version: 1, highestCleared: 99 }),
     );
-    expect(readTrialProgress(storage).highestCleared).toBe(7);
+    expect(readTrialProgress(storage).highestCleared).toBe(9);
     expect(progress.maxUnlocked()).toBe(
       TRIAL_ADVANCEMENT_AVAILABLE_MAX,
     );

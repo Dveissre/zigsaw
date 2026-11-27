@@ -11,6 +11,7 @@ export interface TrialAdvancementConfig {
   threeStarTimeMultiplier: number;
   lowStarTimeMultiplier: number;
   kalpaCount: number;
+  stageStarShift: number;
 }
 
 const LEVEL_FOUR_CONFIG: TrialAdvancementConfig = {
@@ -21,12 +22,37 @@ const LEVEL_FOUR_CONFIG: TrialAdvancementConfig = {
   threeStarTimeMultiplier: 1,
   lowStarTimeMultiplier: 0.85,
   kalpaCount: 0,
+  stageStarShift: 0,
 };
 
 const LEVEL_FIVE_CONFIG: TrialAdvancementConfig = {
   ...LEVEL_FOUR_CONFIG,
   level: 5,
   kalpaCount: 1,
+};
+
+const LEVEL_SIX_CONFIG: TrialAdvancementConfig = {
+  ...LEVEL_FIVE_CONFIG,
+  level: 6,
+  stageStarShift: 1,
+};
+
+const LEVEL_SEVEN_CONFIG: TrialAdvancementConfig = {
+  ...LEVEL_SIX_CONFIG,
+  level: 7,
+  threeStarTimeMultiplier: 0.85,
+  lowStarTimeMultiplier: 0.7,
+};
+
+const LEVEL_EIGHT_CONFIG: TrialAdvancementConfig = {
+  ...LEVEL_SEVEN_CONFIG,
+  level: 8,
+  kalpaCount: 2,
+};
+
+const LEVEL_NINE_CONFIG: TrialAdvancementConfig = {
+  ...LEVEL_EIGHT_CONFIG,
+  level: 9,
 };
 
 const ADVANCEMENT_CONFIGS = [
@@ -38,6 +64,7 @@ const ADVANCEMENT_CONFIGS = [
     threeStarTimeMultiplier: 1.3,
     lowStarTimeMultiplier: 1,
     kalpaCount: 0,
+    stageStarShift: 0,
   },
   {
     level: 1,
@@ -47,6 +74,7 @@ const ADVANCEMENT_CONFIGS = [
     threeStarTimeMultiplier: 1.3,
     lowStarTimeMultiplier: 1,
     kalpaCount: 0,
+    stageStarShift: 0,
   },
   {
     level: 2,
@@ -56,6 +84,7 @@ const ADVANCEMENT_CONFIGS = [
     threeStarTimeMultiplier: 1,
     lowStarTimeMultiplier: 1,
     kalpaCount: 0,
+    stageStarShift: 0,
   },
   {
     level: 3,
@@ -65,17 +94,14 @@ const ADVANCEMENT_CONFIGS = [
     threeStarTimeMultiplier: 1,
     lowStarTimeMultiplier: 1,
     kalpaCount: 0,
+    stageStarShift: 0,
   },
   LEVEL_FOUR_CONFIG,
   LEVEL_FIVE_CONFIG,
-  // Levels 6-7 are reserved for future mechanics. Until those mechanics
-  // exist, they retain the level-five baseline.
-  ...[6, 7].map(
-    (level): TrialAdvancementConfig => ({
-      ...LEVEL_FIVE_CONFIG,
-      level,
-    }),
-  ),
+  LEVEL_SIX_CONFIG,
+  LEVEL_SEVEN_CONFIG,
+  LEVEL_EIGHT_CONFIG,
+  LEVEL_NINE_CONFIG,
 ] satisfies readonly TrialAdvancementConfig[];
 
 export function trialAdvancementConfig(
@@ -88,6 +114,20 @@ export function trialAdvancementConfig(
       )
     : 0;
   return ADVANCEMENT_CONFIGS[normalized];
+}
+
+export function trialAdvancementStageStars(
+  baseStageStars: readonly (readonly number[])[],
+  config: TrialAdvancementConfig,
+): number[][] {
+  if (baseStageStars.length === 0) {
+    return [];
+  }
+  const shift = Math.max(0, Math.floor(config.stageStarShift));
+  const fallback = baseStageStars[baseStageStars.length - 1];
+  return baseStageStars.map((_, index) => [
+    ...(baseStageStars[index + shift] ?? fallback),
+  ]);
 }
 
 export function trialAdvancementTimeMultiplier(
@@ -184,6 +224,27 @@ export const TRIAL_ADVANCEMENT_THRESHOLDS: Readonly<
     label: "挑战模式 · 专家难度通过 110 题",
     shortLabel: "专家难度 110 题",
   },
+  6: {
+    difficulty: "expert",
+    difficultyLabel: "专家",
+    target: 140,
+    label: "挑战模式 · 专家难度通过 140 题",
+    shortLabel: "专家难度 140 题",
+  },
+  7: {
+    difficulty: "expert",
+    difficultyLabel: "专家",
+    target: 170,
+    label: "挑战模式 · 专家难度通过 170 题",
+    shortLabel: "专家难度 170 题",
+  },
+  8: {
+    difficulty: "expert",
+    difficultyLabel: "专家",
+    target: 200,
+    label: "挑战模式 · 专家难度通过 200 题",
+    shortLabel: "专家难度 200 题",
+  },
 };
 
 export const TRIAL_TICKET_COSTS: Readonly<
@@ -194,6 +255,9 @@ export const TRIAL_TICKET_COSTS: Readonly<
   3: 100,
   4: 120,
   5: 140,
+  6: 160,
+  7: 180,
+  8: 200,
 };
 
 export interface TrialChallengeBestScores {

@@ -66,6 +66,7 @@ export interface TrialKalpaDefinition {
   english: string;
   icon: string;
   implemented: boolean;
+  primary?: boolean;
   description: {
     public: string;
     debug: string;
@@ -84,6 +85,7 @@ export const TRIAL_KALPA_DEFINITIONS: readonly TrialKalpaDefinition[] = [
     english: "Paragon",
     icon: "paragon.svg",
     implemented: true,
+    primary: true,
     description: {
       public:
         "每次答错扣除 3 秒作答时间。\n暂停改为扣除剩余时间的四分之三。",
@@ -109,6 +111,7 @@ export const TRIAL_KALPA_DEFINITIONS: readonly TrialKalpaDefinition[] = [
     english: "Ablation",
     icon: "ablation.svg",
     implemented: true,
+    primary: true,
     description: {
       public: "每次使用换题后，所有关卡的作答时间减少 5 秒。",
       debug:
@@ -125,6 +128,7 @@ export const TRIAL_KALPA_DEFINITIONS: readonly TrialKalpaDefinition[] = [
     english: "Bis",
     icon: "bis.svg",
     implemented: true,
+    primary: true,
     description: {
       public: "每幕结尾额外增加一次守幕关卡。",
       debug:
@@ -351,6 +355,9 @@ export const TRIAL_KALPAS: Readonly<
 export const IMPLEMENTED_TRIAL_KALPAS: readonly TrialKalpaDefinition[] =
   TRIAL_KALPA_DEFINITIONS.filter((kalpa) => kalpa.implemented);
 
+export const PRIMARY_TRIAL_KALPAS: readonly TrialKalpaDefinition[] =
+  IMPLEMENTED_TRIAL_KALPAS.filter((kalpa) => Boolean(kalpa.primary));
+
 export function isTrialKalpaId(
   value: string,
 ): value is TrialKalpaId {
@@ -406,21 +413,30 @@ export function chooseTrialKalpas(
   }
   const remaining = [...groups.values()];
   const chosen: TrialKalpaId[] = [];
-  while (chosen.length < target && remaining.length > 0) {
-    const totalWeight = remaining.reduce(
+  const drawFromGroups = (
+    pool: Array<{ weight: number; members: TrialKalpaDefinition[] }>,
+  ): TrialKalpaId | null => {
+    if (pool.length === 0) {
+      return null;
+    }
+    const totalWeight = pool.reduce(
       (sum, group) => sum + Math.max(0, group.weight),
       0,
     );
     let pick = random() * totalWeight;
-    let groupIndex = remaining.length - 1;
-    for (let index = 0; index < remaining.length; index += 1) {
-      pick -= Math.max(0, remaining[index].weight);
+    let poolIndex = pool.length - 1;
+    for (let index = 0; index < pool.length; index += 1) {
+      pick -= Math.max(0, pool[index].weight);
       if (pick < 0) {
-        groupIndex = index;
+        poolIndex = index;
         break;
       }
     }
-    const [group] = remaining.splice(groupIndex, 1);
+    const group = pool[poolIndex];
+    const remainingIndex = remaining.indexOf(group);
+    if (remainingIndex >= 0) {
+      remaining.splice(remainingIndex, 1);
+    }
     const variantTotal = group.members.reduce(
       (sum, member) =>
         sum + Math.max(0, member.family?.variantWeight ?? 1),
@@ -438,8 +454,21 @@ export function chooseTrialKalpas(
         break;
       }
     }
-    if (selected) {
-      chosen.push(selected.id);
+    return selected?.id ?? null;
+  };
+  if (target >= 2) {
+    const primaryPool = remaining.filter((group) =>
+      group.members.some((member) => Boolean(member.primary)),
+    );
+    const first = drawFromGroups(primaryPool);
+    if (first) {
+      chosen.push(first);
+    }
+  }
+  while (chosen.length < target && remaining.length > 0) {
+    const next = drawFromGroups(remaining);
+    if (next) {
+      chosen.push(next);
     }
   }
   return chosen;

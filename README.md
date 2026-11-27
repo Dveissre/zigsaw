@@ -37,6 +37,7 @@ npx vite build
 ## 项目文档
 
 - 代理与维护规则：[AGENTS.md](AGENTS.md)
+- 版本号规范与管理：[docs/VERSIONING.md](docs/VERSIONING.md)
 - 跨对话交接索引：[docs/handoff/README.md](docs/handoff/README.md)
 - 试炼架构：[docs/trial-architecture.md](docs/trial-architecture.md)
 - 试炼规则计划：[docs/trial-rules-plan.md](docs/trial-rules-plan.md)

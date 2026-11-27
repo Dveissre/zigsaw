@@ -62,7 +62,7 @@ import {
 import {
   TRIAL_ADVANCEMENT_AVAILABLE_MAX,
   TRIAL_ADVANCEMENT_MAX,
-  TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
+  TRIAL_DEBUG_ADVANCEMENT_AVAILABLE_MAX,
   TrialProgressStore,
 } from "./game/trial-progress";
 import {
@@ -124,8 +124,8 @@ const root: HTMLDivElement = rootElement;
 const experimentalPlay = root.hasAttribute("data-experimental-play");
 const previewTestPage = root.hasAttribute("data-preview-test");
 function currentTrialAdvancementAvailableMax(): number {
-  return previewTestPage && advancedSettingsOpen
-    ? TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX
+  return advancedSettingsOpen
+    ? TRIAL_DEBUG_ADVANCEMENT_AVAILABLE_MAX
     : TRIAL_ADVANCEMENT_AVAILABLE_MAX;
 }
 const appBaseUrl = root.dataset.appBase
@@ -218,9 +218,7 @@ const cris = new CrisStore();
 const collection = new CollectionStore();
 const trialProgress = new TrialProgressStore(
   localStorage,
-  previewTestPage
-    ? TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX
-    : TRIAL_ADVANCEMENT_AVAILABLE_MAX,
+  TRIAL_DEBUG_ADVANCEMENT_AVAILABLE_MAX,
 );
 const charDetails = new CharDetailStore(appBaseUrl);
 const tutorialDialog = createTutorialDialog(appBaseUrl);
@@ -1303,7 +1301,7 @@ document.addEventListener("click", (event) => {
     if (trialSession?.state.phase === "kalpa-intro") {
       if (
         !hasTrialDebugAccess() &&
-        trialSession.state.forcedKalpaId
+        trialSession.state.forcedKalpaIds.some(Boolean)
       ) {
         trialSession.setKalpaOverride(null);
       } else {
@@ -1319,7 +1317,7 @@ document.addEventListener("click", (event) => {
           trialSession.setRuleOverride(null);
           rerendered = true;
         }
-        if (trialSession.state.forcedKalpaId) {
+        if (trialSession.state.forcedKalpaIds.some(Boolean)) {
           trialSession.setKalpaOverride(null);
           rerendered = true;
         }
@@ -1681,6 +1679,7 @@ type TrialAdvancementNoteKey =
   | "timingModifier"
   | "initialSkips"
   | "skipGrowth"
+  | "stageStars"
   | "kalpa";
 
 const TRIAL_ADVANCEMENT_NOTE_KEYS: readonly TrialAdvancementNoteKey[] =
@@ -1692,6 +1691,7 @@ const TRIAL_ADVANCEMENT_NOTE_KEYS: readonly TrialAdvancementNoteKey[] =
     "timingModifier",
     "initialSkips",
     "skipGrowth",
+    "stageStars",
     "kalpa",
   ];
 
@@ -1737,18 +1737,75 @@ function trialAdvancementNoteTexts(
         "一星、二星制限作答时间减少 15%",
     };
   }
+  if (level === 5) {
+    return {
+      kalpa: "获得 1 项劫灰",
+    };
+  }
+  if (level === 6) {
+    return {
+      stageStars: "每幕的制限星级向前移动一幕",
+    };
+  }
+  if (level === 7) {
+    return {
+      timingModifier: "作答时间减少 15%",
+    };
+  }
   return {
-    kalpa: "获得 1 项劫灰",
+    kalpa: "获得 2 项劫灰",
   };
+}
+
+const TRIAL_BASE_RULE_NOTE_KEYS: readonly TrialAdvancementNoteKey[] = [
+  "flow",
+  "questions",
+  "timing",
+  "timingModifier",
+  "initialSkips",
+  "skipGrowth",
+];
+
+function setTrialBaseRulesExpanded(expanded: boolean): void {
+  const host = document.querySelector<HTMLElement>(
+    "[data-trial-base-rules]",
+  );
+  const toggle = document.querySelector<HTMLButtonElement>(
+    "[data-trial-base-rules-toggle]",
+  );
+  const body = document.querySelector<HTMLElement>(
+    "[data-trial-base-rules-body]",
+  );
+  if (!host || !toggle || !body) {
+    return;
+  }
+  host.classList.toggle("is-open", expanded);
+  toggle.setAttribute("aria-expanded", String(expanded));
+  body.hidden = !expanded;
 }
 
 function updateTrialAdvancementNotes(level: number): void {
   const notes = trialAdvancementNoteTexts(level);
+  const showBaseRules = level === 0 && !notes.unavailable;
+  const baseRulesHost = document.querySelector<HTMLElement>(
+    "[data-trial-base-rules]",
+  );
+  if (baseRulesHost) {
+    baseRulesHost.hidden = !showBaseRules;
+    if (!showBaseRules) {
+      setTrialBaseRulesExpanded(false);
+    }
+  }
   document
     .querySelectorAll<HTMLElement>(
       "[data-trial-advancement-note]",
     )
     .forEach((element) => {
+      if (showBaseRules) {
+        element.hidden = true;
+        element.textContent = "";
+        return;
+      }
       const key = element.dataset.trialAdvancementNote;
       const text =
         key &&
@@ -2127,14 +2184,10 @@ function updateModeFields(direction = 0): void {
 }
 
 function syncAdvancedSettings(): void {
-  const mode = selectedMode();
   document
     .querySelectorAll<HTMLElement>("[data-advanced-setting]")
     .forEach((element) => {
-      element.hidden =
-        !advancedSettingsOpen ||
-        (element.hasAttribute("data-time-setting") &&
-          (mode === "challenge" || mode === "trial"));
+      element.hidden = true;
     });
 }
 
@@ -2255,6 +2308,9 @@ function renderStart(initial: GameSettings = lastSettings): void {
     trialAdvancement,
     selectedAccess,
   );
+  const trialBaseNotes = trialAdvancementNoteTexts(0);
+  const showBaseRulesInitially =
+    trialAdvancement === 0 && !trialAdvancementNotes.unavailable;
   const clampedEntryProgress = Math.min(
     TRIAL_ENTRY_GATE.target,
     scores.standard,
@@ -2267,7 +2323,6 @@ function renderStart(initial: GameSettings = lastSettings): void {
   const practiceEndless = initial.mode === "endless";
   const checked = (level: Level) => initial.levels.includes(level) ? "checked" : "";
   const pressed = (mode: Mode) => initialMode === mode ? "true" : "false";
-  const advancedHidden = advancedSettingsOpen ? "" : "hidden";
   const difficultyNotes =
     DIFFICULTY_NOTES[initial.difficulty];
   const challengeRecord =
@@ -2344,8 +2399,26 @@ function renderStart(initial: GameSettings = lastSettings): void {
               </div>
               <div class="trial-difficulty-notes">
                 <p class="trial-advancement-status" data-trial-advancement-status>进阶 ${trialAdvancement} · ${trialAdvancementState}</p>
+                <div class="trial-base-rules" data-trial-base-rules ${showBaseRulesInitially ? "" : "hidden"}>
+                  <button class="trial-base-rules-trigger" type="button" data-trial-base-rules-toggle aria-expanded="false">
+                    <span>基础试炼规则</span>
+                    <svg class="trial-base-rules-caret" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M4 6l4 4 4-4"></path>
+                    </svg>
+                  </button>
+                  <div class="trial-base-rules-body" data-trial-base-rules-body hidden>
+                    ${TRIAL_BASE_RULE_NOTE_KEYS.map((key) => {
+                      const text = trialBaseNotes[key];
+                      return text
+                        ? `<p data-trial-base-rule-note="${key}">${escapeHtml(text)}</p>`
+                        : "";
+                    }).join("")}
+                  </div>
+                </div>
                 ${TRIAL_ADVANCEMENT_NOTE_KEYS.map((key) => {
-                  const text = trialAdvancementNotes[key];
+                  const text = showBaseRulesInitially
+                    ? undefined
+                    : trialAdvancementNotes[key];
                   return `<p data-trial-advancement-note="${key}" ${text ? "" : "hidden"}>${escapeHtml(text ?? "")}</p>`;
                 }).join("")}
               </div>
@@ -2399,15 +2472,6 @@ function renderStart(initial: GameSettings = lastSettings): void {
             </div>
           </section>
 
-          <section class="setting-block" data-advanced-setting data-time-setting ${advancedHidden}>
-            <div class="setting-label">每题秒数</div>
-            <div class="stepper" data-stepper>
-              <button type="button" data-delta="-5" aria-label="减少五秒">−</button>
-              <input id="game-seconds" type="number" min="5" max="180" step="5" value="${initial.seconds}" inputmode="numeric">
-              <button type="button" data-delta="5" aria-label="增加五秒">+</button>
-            </div>
-          </section>
-
           <section class="setting-block count-setting" data-mode-field="count">
             <div class="setting-label">题数</div>
             <div class="count-setting-controls">
@@ -2420,35 +2484,6 @@ function renderStart(initial: GameSettings = lastSettings): void {
                 <span>无尽</span>
                 <span class="endless-switch-track" aria-hidden="true"><span></span></span>
               </button>
-            </div>
-          </section>
-
-          <section class="challenge-settings" data-mode-field="challenge" hidden>
-            <div class="advanced-settings" data-advanced-setting ${advancedHidden}>
-              <div class="setting-block">
-                <div class="setting-label">题/阶段</div>
-                <div class="stepper" data-stepper>
-                  <button type="button" data-delta="-1" aria-label="减少阶段题数">−</button>
-                  <input id="stage-questions" type="number" min="1" max="50" step="1" value="${initial.stageQuestions}" inputmode="numeric">
-                  <button type="button" data-delta="1" aria-label="增加阶段题数">+</button>
-                </div>
-              </div>
-              <div class="setting-block">
-                <div class="setting-label">窗口</div>
-                <div class="stepper wide" data-stepper>
-                  <button type="button" data-delta="-100" aria-label="缩小窗口">−</button>
-                  <input id="stage-size" type="number" min="10" max="8105" step="100" value="${initial.stageSize}" inputmode="numeric">
-                  <button type="button" data-delta="100" aria-label="扩大窗口">+</button>
-                </div>
-              </div>
-              <div class="setting-block">
-                <div class="setting-label">滑移量</div>
-                <div class="stepper wide" data-stepper>
-                  <button type="button" data-delta="-100" aria-label="减少滑移量">−</button>
-                  <input id="stage-shift" type="number" min="1" max="8105" step="100" value="${initial.stageShift}" inputmode="numeric">
-                  <button type="button" data-delta="100" aria-label="增加滑移量">+</button>
-                </div>
-              </div>
             </div>
           </section>
           </div>
@@ -2505,6 +2540,14 @@ function renderStart(initial: GameSettings = lastSettings): void {
         updateDifficultyNotes();
         updateStartRecord();
       });
+    });
+
+  document
+    .querySelector<HTMLButtonElement>("[data-trial-base-rules-toggle]")
+    ?.addEventListener("click", (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      const expanded = button.getAttribute("aria-expanded") !== "true";
+      setTrialBaseRulesExpanded(expanded);
     });
 
   document
@@ -2793,13 +2836,6 @@ function renderGame(game: GameSession): void {
   const questionKey = `${state.settings.mode}|${state.index}|${state.current.char}|${state.current.symbolIds.join(",")}`;
   const questionEnter = questionKey !== lastQuestionKey;
   lastQuestionKey = questionKey;
-  if (questionEnter && state.settings.mode === "challenge") {
-    collection.recordEncounter(
-      state.current.char,
-      state.current.symbolIds,
-      !data!.levels.has(state.current.char),
-    );
-  }
   const challengeBounds =
     state.settings.mode === "challenge"
       ? data!.challengeBounds(state.settings, state.index)
@@ -3224,7 +3260,7 @@ function trialRuleMarkup(
     })
     .join("");
   return `
-    <section class="trial-rule-card ${kalpaSectionMarkup ? "has-kalpa" : ""}">
+    <section class="trial-rule-card ${kalpaSectionMarkup ? "has-kalpa" : ""} ${kalpaIds.length >= 2 ? "has-dual-kalpa" : ""}">
       ${trialRuleEmblemMarkup(rule)}
       <div class="trial-rule-copy">
         <div class="trial-rule-title">
@@ -3278,11 +3314,15 @@ function trialResultKalpaSectionMarkup(
     .join("");
 }
 
-function trialKalpaOptionsMarkup(trial: TrialSession): string {
+function trialKalpaOptionsMarkup(
+  trial: TrialSession,
+  slotIndex = 0,
+): string {
+  const forcedId = trial.state.forcedKalpaIds[slotIndex] ?? null;
   return TRIAL_KALPA_DEFINITIONS.map(
     (kalpa) => `
       <option value="${escapeHtml(kalpa.id)}" ${
-        trial.state.forcedKalpaId === kalpa.id
+        forcedId === kalpa.id
           ? "selected"
           : ""
       }>
@@ -3296,23 +3336,25 @@ function trialKalpaOptionsMarkup(trial: TrialSession): string {
 
 function trialDebugKalpaSelectorMarkup(
   trial: TrialSession,
+  slotIndex = 0,
 ): string {
   if (!hasTrialDebugAccess()) {
     return "";
   }
+  const forcedId = trial.state.forcedKalpaIds[slotIndex] ?? null;
   return `
     <section class="trial-debug-rule" aria-labelledby="trial-debug-kalpa-title">
       <div class="trial-debug-rule-heading">
         <span>DEBUG</span>
         <strong id="trial-debug-kalpa-title">劫灰覆写</strong>
       </div>
-      <select data-trial-kalpa-override>
+      <select data-trial-kalpa-override data-trial-kalpa-slot="${slotIndex}">
         <option value="" ${
-          trial.state.forcedKalpaId === null
+          forcedId === null
             ? "selected"
             : ""
         }>默认</option>
-        ${trialKalpaOptionsMarkup(trial)}
+        ${trialKalpaOptionsMarkup(trial, slotIndex)}
       </select>
     </section>
   `;
@@ -3320,23 +3362,32 @@ function trialDebugKalpaSelectorMarkup(
 
 function renderTrialKalpaIntro(trial: TrialSession): void {
   const state = trial.state;
+  const kalpaIndex = Math.min(
+    state.kalpaIntroIndex,
+    Math.max(0, state.kalpaIds.length - 1),
+  );
   const activeKalpa =
-    (state.kalpaIds[0]
-      ? getTrialKalpa(state.kalpaIds[0])
+    (state.kalpaIds[kalpaIndex]
+      ? getTrialKalpa(state.kalpaIds[kalpaIndex])
       : null) ?? TRIAL_KALPA_DEFINITIONS[0];
+  const kalpaTotal = Math.max(1, state.kalpaIds.length);
+  const kalpaHeading =
+    kalpaTotal > 1
+      ? `劫灰 · ${kalpaIndex === 0 ? "一" : kalpaIndex === 1 ? "二" : kalpaIndex + 1}`
+      : "劫灰";
   const showDebug = hasTrialDebugAccess();
   const debugKalpaSelector =
-    trialDebugKalpaSelectorMarkup(trial);
+    trialDebugKalpaSelectorMarkup(trial, kalpaIndex);
   root.innerHTML = shell(
     `
-      <main class="trial-kalpa-screen" data-trial-kalpa-screen="${escapeHtml(activeKalpa.id)}">
+      <main class="trial-kalpa-screen" data-trial-kalpa-screen="${escapeHtml(activeKalpa.id)}" data-trial-kalpa-step="${kalpaIndex + 1}/${kalpaTotal}">
         <section class="trial-kalpa-surface ${debugKalpaSelector ? "has-debug-rule" : ""}">
           <div class="trial-kalpa-page-heading">
             <svg class="trial-kalpa-wing" viewBox="0 0 34 32" aria-hidden="true">
               <path d="M26 5 L15 16 L26 27" fill="none" stroke="currentColor" stroke-width="1.5"></path>
               <path d="M18 8 L10 16 L18 24" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"></path>
             </svg>
-            <h1>劫灰</h1>
+            <h1>${escapeHtml(kalpaHeading)}</h1>
             <svg class="trial-kalpa-wing" viewBox="0 0 34 32" aria-hidden="true">
               <path d="M8 5 L19 16 L8 27" fill="none" stroke="currentColor" stroke-width="1.5"></path>
               <path d="M16 8 L24 16 L16 24" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"></path>
@@ -3383,7 +3434,7 @@ function renderTrialKalpaIntro(trial: TrialSession): void {
       "[data-trial-kalpa-continue]",
     )
     ?.addEventListener("click", () => {
-      trial.proceedFromKalpaIntro();
+      withPageTransition(() => trial.proceedFromKalpaIntro());
     });
   document
     .querySelector<HTMLSelectElement>(
@@ -3393,6 +3444,7 @@ function renderTrialKalpaIntro(trial: TrialSession): void {
       const select = event.currentTarget as HTMLSelectElement;
       trial.setKalpaOverride(
         isTrialKalpaId(select.value) ? select.value : null,
+        kalpaIndex,
       );
     });
   wireGameSettingsDialog();
@@ -3876,6 +3928,35 @@ function trialDebugRuleSelectorMarkup(
       `,
     )
     .join("");
+  const showKalpaOverride =
+    previewTestPage ||
+    trial.state.kalpaIds.length > 0 ||
+    trial.state.forcedKalpaIds.some(Boolean);
+  const kalpaSlotCount = Math.max(
+    1,
+    trial.state.kalpaIds.length,
+    trial.state.forcedKalpaIds.length,
+    trialAdvancementConfig(lastSettings.trialAdvancement).kalpaCount,
+  );
+  const kalpaOverrideRows = Array.from(
+    { length: kalpaSlotCount },
+    (_, slotIndex) => {
+      const forcedId = trial.state.forcedKalpaIds[slotIndex] ?? null;
+      const selectId = `trial-debug-kalpa-select-${slotIndex}`;
+      const labelText =
+        kalpaSlotCount > 1 ? `劫灰 ${slotIndex + 1}` : "劫灰";
+      return `
+              <div class="trial-debug-rule-row">
+                <label for="${selectId}">${labelText}</label>
+                <select id="${selectId}" data-trial-kalpa-override data-trial-kalpa-slot="${slotIndex}">
+                  <option value="" ${
+                    forcedId === null ? "selected" : ""
+                  }>默认</option>
+                  ${trialKalpaOptionsMarkup(trial, slotIndex)}
+                </select>
+              </div>`;
+    },
+  ).join("");
   return `
     <section class="trial-debug-rule" aria-labelledby="trial-debug-rule-title">
       <div class="trial-debug-rule-heading">
@@ -3883,7 +3964,7 @@ function trialDebugRuleSelectorMarkup(
         <strong id="trial-debug-rule-title">覆写</strong>
       </div>
       ${
-        previewTestPage
+        showKalpaOverride
           ? `<div class="trial-debug-rule-controls">
               <div class="trial-debug-rule-row">
                 <label for="trial-debug-rule-select">制限</label>
@@ -3895,18 +3976,7 @@ function trialDebugRuleSelectorMarkup(
                   }>默认</option>
                   ${options}
                 </select>
-              </div>
-              <div class="trial-debug-rule-row">
-                <label for="trial-debug-kalpa-select">劫灰</label>
-                <select id="trial-debug-kalpa-select" data-trial-kalpa-override>
-                  <option value="" ${
-                    trial.state.forcedKalpaId === null
-                      ? "selected"
-                      : ""
-                  }>默认</option>
-                  ${trialKalpaOptionsMarkup(trial)}
-                </select>
-              </div>
+              </div>${kalpaOverrideRows}
             </div>`
           : `<select data-trial-rule-override>
               <option value="" ${
@@ -4042,14 +4112,20 @@ function renderTrialStageIntro(trial: TrialSession): void {
       })();
     });
   document
-    .querySelector<HTMLSelectElement>(
+    .querySelectorAll<HTMLSelectElement>(
       "[data-trial-kalpa-override]",
     )
-    ?.addEventListener("change", (event) => {
-      const select = event.currentTarget as HTMLSelectElement;
-      trial.setKalpaOverride(
-        isTrialKalpaId(select.value) ? select.value : null,
-      );
+    .forEach((select) => {
+      select.addEventListener("change", (event) => {
+        const target = event.currentTarget as HTMLSelectElement;
+        const slotIndex = Number(
+          target.dataset.trialKalpaSlot ?? "0",
+        );
+        trial.setKalpaOverride(
+          isTrialKalpaId(target.value) ? target.value : null,
+          Number.isInteger(slotIndex) ? slotIndex : 0,
+        );
+      });
     });
   document
     .querySelectorAll<HTMLButtonElement>("[data-trial-kalpa-peek]")
@@ -4665,7 +4741,7 @@ function renderTrialGame(trial: TrialSession): void {
                 activeRule ?? FALLBACK_TRIAL_RULE,
                 "trial-hud-rule-emblem",
               )}
-              <div class="progress-stack ${isBoss ? `is-trial-boss ${bossEntering ? "is-trial-boss-enter" : ""}` : ""} ${state.kalpaIds.length > 0 ? "has-kalpa" : ""}" ${state.kalpaIds.length > 0 ? `data-trial-hud-kalpa="${escapeHtml(state.kalpaIds.join(","))}"` : ""}>
+              <div class="progress-stack ${isBoss ? `is-trial-boss ${bossEntering ? "is-trial-boss-enter" : ""}` : ""} ${state.kalpaIds.length > 0 ? "has-kalpa" : ""} ${state.kalpaIds.length >= 2 ? "has-dual-kalpa" : ""}" ${state.kalpaIds.length > 0 ? `data-trial-hud-kalpa="${escapeHtml(state.kalpaIds.join(","))}"` : ""}>
                 <span class="question-progress">${
                   isBoss
                     ? state.bossesPerStage > 1
@@ -5422,7 +5498,10 @@ function startTrial(settings: GameSettings): void {
     trialRuntimeData.composition,
     trialRuntimeData.assonance,
     trialRuntimeData.wordAnswers,
-    { testPreview: previewTestPage },
+    {
+      testPreview: previewTestPage,
+      kalpaEnabled: previewTestPage || hasTrialDebugAccess(),
+    },
   );
   renderTrial(trialSession);
 }
@@ -5707,6 +5786,13 @@ function startGame(settings: GameSettings): void {
     Math.random,
     cris,
     experimentalPlay,
+    (char, way) => {
+      collection.recordEncounter(
+        char,
+        way,
+        !data!.levels.has(char),
+      );
+    },
   );
   renderGame(session);
 }

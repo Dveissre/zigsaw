@@ -190,6 +190,7 @@ export function chooseTrialStageRuleIds(
   options: {
     testPreview?: boolean;
     allowRule?: (rule: TrialRuleDefinition) => boolean;
+    stageStars?: readonly (readonly number[])[];
   } = {},
 ): string[] {
   const used = new Set<string>();
@@ -200,7 +201,8 @@ export function chooseTrialStageRuleIds(
         (!options.allowRule || options.allowRule(rule)),
     ),
   );
-  return rulesData.stageStars.map((stars) => {
+  const stageStars = options.stageStars ?? rulesData.stageStars;
+  return stageStars.map((stars) => {
     const star =
       stars[Math.floor(random() * stars.length)] ??
       stars[0];
