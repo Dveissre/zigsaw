@@ -1,0 +1,26 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="inland-earth-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <!-- 思源宋体 CN Bold「土」字实心轮廓（字号 60px，锚点 80,79） -->
+    <path id="inland-earth-char" d="M55.55 74.14 56.03 75.82H75.95V103.84H51.77L52.31 105.58H106.49C107.39 105.58 108.05 105.28 108.23 104.62C105.23 102.04 100.31 98.32 100.31 98.32L95.93 103.84H83.45V75.82H103.13C104.03 75.82 104.69 75.52 104.81 74.86C101.93 72.34 97.13 68.74 97.13 68.74L92.93 74.14H83.45V55.12C85.07 54.88 85.49 54.28 85.67 53.32L75.95 52.42V74.14Z"></path>
+    <mask id="inland-earth-slab-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-earth-char" fill="black" stroke="black" stroke-width="8.4" stroke-linejoin="round"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#inland-earth-clip)" fill="currentColor">
+    <g mask="url(#inland-earth-slab-mask)">
+      <path d="M 62 18 L 96 18 L 100 37 L 85 45 L 67 41 Z"></path>
+      <path d="M 36 42 L 60 22 L 64 43 L 71 61 L 49 67 L 30 62 Z"></path>
+      <path d="M 101 22 L 126 44 L 128 63 L 106 67 L 91 60 L 98 41 Z"></path>
+      <path d="M 15 70 L 47 71 L 68 79 L 65 96 L 44 100 L 18 94 Z"></path>
+      <path d="M 145 71 L 112 71 L 91 79 L 94 96 L 117 100 L 142 93 Z"></path>
+      <path d="M 28 101 L 72 106 L 83 122 L 77 144 L 44 132 Z"></path>
+      <path d="M 79 107 L 132 100 L 116 132 L 84 144 L 88 121 Z"></path>
+    </g>
+    <use href="#inland-earth-char"></use>
+  </g>
+</svg>

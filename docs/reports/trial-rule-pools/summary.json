@@ -15,7 +15,7 @@
     "includeSupplementaryCharacters": true,
     "selectableCharacterRule": "任一拆法包含不可渲染部件时排除整字"
   },
-  "sourceHash": "f7e098a78a9ea1627b3a81bfff91197ea255fd4d38cb0da0db79970e0de0e50b",
+  "sourceHash": "c9923c72295f9148e907d9df64783927a33850dcb1f7b135d24f0a6adc36e298",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "eligible": {
     "characters": 6500,

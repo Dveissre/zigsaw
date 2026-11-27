@@ -3,7 +3,7 @@
   "source": "tongyong_hanzi.json + char_sym.json",
   "characterCount": 8105,
   "decompositionCount": 9199,
-  "totalUsageCount": 32008,
+  "totalUsageCount": 32009,
   "componentCount": 377,
   "symbols": [
     {
@@ -33,8 +33,8 @@
     {
       "symbolId": 157,
       "name": "日",
-      "count": 780,
-      "charCount": 674
+      "count": 779,
+      "charCount": 673
     },
     {
       "symbolId": 46,
@@ -111,8 +111,8 @@
     {
       "symbolId": 61,
       "name": "又",
-      "count": 398,
-      "charCount": 330
+      "count": 399,
+      "charCount": 331
     },
     {
       "symbolId": 35,
@@ -221,8 +221,8 @@
     {
       "symbolId": 51,
       "name": "冖",
-      "count": 228,
-      "charCount": 224
+      "count": 229,
+      "charCount": 225
     },
     {
       "symbolId": 186,

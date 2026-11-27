@@ -15,6 +15,7 @@ import {
   type PinyinData,
 } from "./pinyin";
 import type { TrialSession } from "./trial";
+import { kalpaExpandsToLevel3 } from "./trial-kalpas";
 import type {
   TrialRuleDefinition,
   TrialRulePromptMode,
@@ -87,7 +88,9 @@ export function trialRuleDataRequirements(
 
 export class TrialRuntimeData {
   pinyin: PinyinData | null = null;
+  pinyinLevel3: PinyinData | null = null;
   traditional: TraditionalData | null = null;
+  traditionalLevel3: TraditionalData | null = null;
   gestalt: GestaltData | null = null;
   composition: CompositionData | null = null;
   assonance: AssonanceData | null = null;
@@ -99,16 +102,20 @@ export class TrialRuntimeData {
     trial: TrialSession,
   ): Promise<void> {
     const requirements = trialRuleDataRequirements(rule);
+    const includeLevel3 = kalpaExpandsToLevel3(
+      trial.state.kalpaIds,
+      rule,
+    );
     const tasks: Promise<void>[] = [];
 
     if (requirements.pinyin) {
       tasks.push(
-        this.loadPinyin(baseUrl, trial),
+        this.loadPinyin(baseUrl, trial, includeLevel3),
       );
     }
     if (requirements.traditional) {
       tasks.push(
-        this.loadTraditional(baseUrl, trial),
+        this.loadTraditional(baseUrl, trial, includeLevel3),
       );
     }
     if (requirements.gestalt) {
@@ -138,7 +145,15 @@ export class TrialRuntimeData {
   private async loadPinyin(
     baseUrl: string,
     trial: TrialSession,
+    includeLevel3: boolean,
   ): Promise<void> {
+    if (includeLevel3) {
+      this.pinyinLevel3 ??= await loadPinyinData(baseUrl, {
+        includeLevel3: true,
+      });
+      trial.setPinyinData(this.pinyinLevel3);
+      return;
+    }
     this.pinyin ??= await loadPinyinData(baseUrl);
     trial.setPinyinData(this.pinyin);
   }
@@ -146,7 +161,16 @@ export class TrialRuntimeData {
   private async loadTraditional(
     baseUrl: string,
     trial: TrialSession,
+    includeLevel3: boolean,
   ): Promise<void> {
+    if (includeLevel3) {
+      this.traditionalLevel3 ??= await loadTraditionalData(
+        baseUrl,
+        { includeLevel3: true },
+      );
+      trial.setTraditionalData(this.traditionalLevel3);
+      return;
+    }
     this.traditional ??= await loadTraditionalData(baseUrl);
     trial.setTraditionalData(this.traditional);
   }

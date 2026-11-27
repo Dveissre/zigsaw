@@ -1,0 +1,40 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="rubato-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <clipPath id="rubato-dial">
+      <circle cx="80" cy="88" r="25"></circle>
+    </clipPath>
+    <g id="rubato-silhouette">
+      <circle cx="80" cy="88" r="35.5"></circle>
+      <rect x="75" y="43.5" width="10" height="11"></rect>
+      <rect x="68.5" y="36.5" width="23" height="8"></rect>
+      <g transform="translate(80, 88) rotate(45)">
+        <rect x="-3.8" y="-40.5" width="7.6" height="7"></rect>
+        <rect x="-7.6" y="-46" width="15.2" height="6.2"></rect>
+      </g>
+    </g>
+    <g id="rubato-ring">
+      <path fill-rule="evenodd" d="M 80 52.5 A 35.5 35.5 0 1 0 80 123.5 A 35.5 35.5 0 1 0 80 52.5 Z M 80 61 A 27 27 0 1 1 80 115 A 27 27 0 1 1 80 61 Z"></path>
+      <rect x="75" y="43.5" width="10" height="11"></rect>
+      <rect x="68.5" y="36.5" width="23" height="8"></rect>
+      <g transform="translate(80, 88) rotate(45)">
+        <rect x="-3.8" y="-40.5" width="7.6" height="7"></rect>
+        <rect x="-7.6" y="-46" width="15.2" height="6.2"></rect>
+      </g>
+    </g>
+    <mask id="rubato-bg-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#rubato-silhouette" fill="black" stroke="black" stroke-width="9.5" stroke-linejoin="round"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#rubato-clip)">
+    <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z" fill="currentColor" mask="url(#rubato-bg-mask)"></path>
+    <use href="#rubato-ring" fill="currentColor"></use>
+    <g clip-path="url(#rubato-dial)">
+      <path d="M 50 91 L 60 91 L 65.5 72 L 72.5 106 L 79.5 64 L 87 100 L 93.5 77 L 99 95 L 104 85 L 112 85" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"></path>
+    </g>
+  </g>
+</svg>

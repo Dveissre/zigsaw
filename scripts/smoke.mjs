@@ -1899,10 +1899,15 @@ try {
     sessionStorage.removeItem("zigsaw.debug.unlocked"),
   );
 
-  await page.goto(new URL("test/", targetUrl).href, {
+  const testPageUrl = new URL("test/", targetUrl).href;
+  await page.goto(new URL("test.html", targetUrl).href, {
     waitUntil: "networkidle",
   });
-  await page.waitForURL(targetUrl);
+  await page.waitForURL(testPageUrl);
+  assert.equal(
+    await page.locator("#app").evaluate((node) => node.hasAttribute("data-preview-test")),
+    true,
+  );
   await page.locator(".start-button:not([disabled])").waitFor();
   assert.deepEqual(
     await page.locator("[data-mode]").allTextContents(),
@@ -1952,6 +1957,26 @@ try {
     .getByRole("button", { name: "返回", exact: true })
     .click();
   await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+    "尚未开放",
+  );
+  assert.equal(
+    await page.locator(".start-button[type='submit']").isDisabled(),
+    true,
+  );
+  await page.locator("[data-trial-difficulty-value='0']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "0",
+  );
   await page.getByRole("button", { name: "游玩方法" }).click();
   await page.locator("#tutorial-dialog[open]").waitFor();
   assert.equal(
@@ -2005,6 +2030,583 @@ try {
   assert.match(
     await page.locator(".result-header h1").innerText(),
     /覆鹿遗蕉/,
+  );
+
+  await page.evaluate(() => sessionStorage.setItem("zigsaw.debug.unlocked", "1"));
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='0']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "0",
+  );
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-intro-surface").waitFor();
+  if (!(await page.locator("[data-trial-rule-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-rule-override]").selectOption("apophasis");
+  await page.locator(".trial-rule-card strong").waitFor();
+  assert.equal(await page.locator(".trial-rule-card strong").innerText(), "遮诠");
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-card-display='negative']").waitFor();
+  const negStyle = await page
+    .locator("[data-card-display='negative']")
+    .evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        bg: style.backgroundColor,
+        color: style.color,
+      };
+    });
+  assert.equal(negStyle.bg, "rgb(43, 46, 42)");
+  assert.equal(negStyle.color, "rgb(246, 243, 235)");
+  await page.locator("[data-trial-pause]").click();
+  await page.locator(".parts.is-paused").waitFor();
+  await page.locator("[data-trial-pause]").click();
+  await page.locator(".parts:not(.is-paused)").waitFor();
+  await page.getByRole("button", { name: "中止", exact: true }).click();
+  await page.locator(".answer-stage.is-miss").waitFor();
+  await page.getByRole("button", { name: "结算", exact: true }).click();
+  await page.locator(".trial-result-screen").waitFor();
+  assert.equal(await page.locator(".review-part.is-negative").count() >= 1, true);
+
+  await page.getByRole("button", { name: "返回", exact: true }).click();
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='0']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "0",
+  );
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-intro-surface").waitFor();
+  if (!(await page.locator("[data-trial-rule-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-rule-override]").selectOption("zoetrope");
+  await page.locator(".trial-rule-card strong").waitFor();
+  assert.equal(await page.locator(".trial-rule-card strong").innerText(), "西洋镜");
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator(".part-card.is-obscured").first().waitFor();
+  const initialSnapshot = await page.locator(".part-card").evaluateAll((cards) =>
+    cards.map((card) => ({
+      uid: card.getAttribute("data-card-uid"),
+      obscured: card.classList.contains("is-obscured"),
+      hasPart: Boolean(card.querySelector(".part")),
+    })),
+  );
+  const initialObscured = initialSnapshot.filter((c) => c.obscured);
+  const initialVisible = initialSnapshot.filter((c) => !c.obscured);
+  assert.ok(initialObscured.length >= 1 && initialVisible.length >= 1);
+  assert.ok(Math.abs(initialObscured.length - initialVisible.length) <= 1);
+  assert.equal(initialObscured.every((c) => !c.hasPart), true);
+  assert.equal(initialVisible.every((c) => c.hasPart), true);
+  await page
+    .locator(
+      `.part-card[data-card-uid='${initialVisible[0].uid}'].is-obscured:not(.is-obscuring)`,
+    )
+    .waitFor();
+  await page.waitForFunction(
+    () =>
+      !document.querySelector(
+        ".part-card.is-obscuring, .part-card.is-unobscuring",
+      ),
+  );
+  const flippedSnapshot = await page.locator(".part-card").evaluateAll((cards) =>
+    cards.map((card) => ({
+      uid: card.getAttribute("data-card-uid"),
+      obscured: card.classList.contains("is-obscured"),
+      hasPart: Boolean(card.querySelector(".part")),
+    })),
+  );
+  for (const card of flippedSnapshot) {
+    const before = initialSnapshot.find((item) => item.uid === card.uid);
+    assert.equal(card.obscured, !before.obscured);
+    assert.equal(card.hasPart, !card.obscured);
+  }
+
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='kalpa']").innerText(),
+    "获得 1 项劫灰",
+  );
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  const initialKalpa = await page
+    .locator(".trial-kalpa-screen")
+    .getAttribute("data-trial-kalpa-screen");
+  assert.ok(
+    [
+      "paragon",
+      "ablation",
+      "bis",
+      "rubato",
+      "chequy",
+      "scotoma",
+      "inland-water",
+      "inland-herb",
+      "inland-mount",
+      "inland-people",
+      "inland-speech",
+      "profundity",
+    ].includes(initialKalpa ?? ""),
+    `unexpected initial kalpa: ${initialKalpa}`,
+  );
+  assert.equal(
+    await page.locator(".trial-kalpa-page-heading h1").innerText(),
+    "劫灰",
+  );
+  await page.waitForFunction(() => {
+    const img = document.querySelector(".trial-kalpa-emblem img");
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  });
+  if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-kalpa-override]").selectOption("inland-water");
+  assert.equal(
+    await page.locator(".trial-kalpa-name").innerText(),
+    "此境：鲸涛",
+  );
+  assert.equal(
+    await page.locator(".trial-kalpa-english").innerText(),
+    "Inland: Spate",
+  );
+  await page.locator("[data-trial-kalpa-override]").selectOption("paragon");
+  assert.equal(
+    await page.locator(".trial-kalpa-name").innerText(),
+    "完璧",
+  );
+  assert.equal(
+    await page.locator(".trial-kalpa-english").innerText(),
+    "Paragon",
+  );
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  assert.equal(
+    await page
+      .locator(".trial-rule-card .trial-rule-kalpa[data-trial-active-kalpa='paragon']")
+      .count(),
+    1,
+  );
+  assert.equal(
+    await page.locator("[data-trial-kalpa-details]").isHidden(),
+    true,
+  );
+  await page.locator("[data-trial-kalpa-peek]").click();
+  assert.equal(
+    await page.locator("[data-trial-kalpa-peek]").getAttribute("aria-expanded"),
+    "true",
+  );
+  assert.equal(
+    await page.locator("[data-trial-kalpa-details]").isHidden(),
+    false,
+  );
+  assert.match(
+    await page.locator("[data-trial-kalpa-details]").innerText(),
+    /每次答错扣除 3 秒/,
+  );
+  await page.locator("[data-trial-kalpa-peek]").click();
+  assert.equal(
+    await page.locator("[data-trial-kalpa-details]").isHidden(),
+    true,
+  );
+  await page.locator("[data-trial-rule-override]").selectOption("reschedule");
+  await page.locator(".trial-rule-synergy").waitFor();
+  assert.equal(
+    await page.locator(".trial-rule-synergy").innerText(),
+    "受劫灰「完璧」影响：暂停扣除 30 秒。",
+  );
+  assert.equal(
+    await page
+      .locator(".trial-rule-synergy")
+      .evaluate((el) => getComputedStyle(el).color),
+    "rgb(161, 55, 48)",
+  );
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-trial-answer]").waitFor();
+  assert.equal(
+    await page.locator(".progress-stack.has-kalpa[data-trial-hud-kalpa='paragon']").count(),
+    1,
+  );
+  assert.match(
+    await page
+      .locator(".progress-stack.has-kalpa")
+      .evaluate((el) => getComputedStyle(el).borderImageSource),
+    /linear-gradient/,
+  );
+  const readTrialRemaining = async () => {
+    const label =
+      (await page.locator("[data-trial-timer]").getAttribute("aria-label")) ?? "";
+    const match = label.match(/剩余\s*(\d+)\s*秒/);
+    return match ? Number(match[1]) : -1;
+  };
+  const beforePause = await readTrialRemaining();
+  await page.locator("[data-trial-pause]").click();
+  await page.locator(".parts.is-paused").waitFor();
+  const afterPause = await readTrialRemaining();
+  assert.equal(beforePause - afterPause, 30);
+  await page.locator("[data-trial-pause]").click();
+  await page.locator(".parts:not(.is-paused)").waitFor();
+  const beforeWrong = await readTrialRemaining();
+  await page.locator("[data-trial-answer]").fill("龘");
+  await page.locator("[data-trial-submit]").click();
+  await page.locator(".timer-ring.is-penalty-cut").waitFor();
+  const afterWrong = await readTrialRemaining();
+  assert.ok(beforeWrong - afterWrong >= 3 && beforeWrong - afterWrong <= 4);
+  await page.getByRole("button", { name: "中止", exact: true }).click();
+  await page.locator(".answer-stage.is-miss").waitFor();
+  await page.getByRole("button", { name: "结算", exact: true }).click();
+  await page.locator(".trial-result-screen").waitFor();
+  assert.equal(
+    await page
+      .locator(".trial-result-scroll > .trial-result-kalpa[data-trial-active-kalpa='paragon']")
+      .count(),
+    1,
+  );
+
+  // Verify Rubato hides the entire countdown progress bar and omits seconds from aria-label.
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-kalpa-override]").selectOption("rubato");
+  assert.equal(await page.locator(".trial-kalpa-name").innerText(), "散板");
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-trial-answer]").waitFor();
+  assert.equal(
+    await page.locator("[data-trial-timer].is-timer-hidden").count(),
+    1,
+  );
+  assert.equal(
+    await page.locator("[data-trial-timer]").getAttribute("aria-label"),
+    "暂停",
+  );
+  assert.equal(
+    await page
+      .locator("[data-trial-timer-progress]")
+      .evaluate((el) => getComputedStyle(el).opacity),
+    "0",
+  );
+  await page.locator("[data-trial-timer]").click();
+  await page.locator(".parts.is-paused").waitFor();
+  assert.equal(
+    await page.locator("[data-trial-timer]").getAttribute("aria-label"),
+    "继续",
+  );
+
+  // Verify Ablation deducts 5s after skipping and adds no special synergy banner on Reschedule.
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-kalpa-override]").selectOption("ablation");
+  assert.equal(await page.locator(".trial-kalpa-name").innerText(), "烧蚀");
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  await page.locator("[data-trial-rule-override]").selectOption("reschedule");
+  assert.equal(await page.locator(".trial-rule-synergy").count(), 0);
+  await page.locator("[data-trial-rule-override]").selectOption("unrestricted");
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-trial-answer]").waitFor();
+  const beforeAblationSkip = await readTrialRemaining();
+  assert.ok(beforeAblationSkip >= 29 && beforeAblationSkip <= 30);
+  await page.locator("[data-trial-skip]").click();
+  await page.waitForFunction(() => {
+    const label =
+      document
+        .querySelector("[data-trial-timer]")
+        ?.getAttribute("aria-label") ?? "";
+    const match = label.match(/剩余\s*(\d+)\s*秒/);
+    return match ? Number(match[1]) <= 25 : false;
+  });
+  const afterAblationSkip = await readTrialRemaining();
+  assert.ok(afterAblationSkip >= 24 && afterAblationSkip <= 25);
+
+  // Verify Chequy applies a moving checkerboard overlay to exactly 1 card.
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-kalpa-override]").selectOption("chequy");
+  assert.equal(await page.locator(".trial-kalpa-name").innerText(), "栅格");
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-trial-answer]").waitFor();
+  assert.equal(await page.locator(".part-card.is-chequy").count(), 1);
+  assert.equal(await page.locator(".part-card.is-chequy .part-chequy-mask").count(), 1);
+  const chequyDir = await page
+    .locator(".part-card.is-chequy")
+    .getAttribute("data-card-chequy");
+  assert.ok(["n", "ne", "e", "se", "s", "sw", "w", "nw"].includes(chequyDir ?? ""));
+  assert.equal(
+    await page
+      .locator(".part-chequy-mask")
+      .evaluate((el) => getComputedStyle(el).animationName),
+    "trial-chequy-drift",
+  );
+  await page.locator("[data-trial-pause]").click();
+  await page.locator(".parts.is-paused").waitFor();
+  assert.equal(
+    await page
+      .locator(".part-chequy-mask")
+      .evaluate((el) => getComputedStyle(el).animationPlayState),
+    "paused",
+  );
+
+  // Verify Scotoma obscures exactly 1 card after 3 seconds of active play.
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-kalpa-override]").selectOption("scotoma");
+  assert.equal(await page.locator(".trial-kalpa-name").innerText(), "暗点");
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-trial-answer]").waitFor();
+  assert.equal(await page.locator(".part-card.is-obscured").count(), 0);
+  await page.waitForFunction(
+    () => document.querySelectorAll(".part-card.is-obscured").length === 1,
+    { timeout: 5000 },
+  );
+  await page.waitForFunction(() => {
+    const obscured = document.querySelector(".part-card.is-obscured");
+    return Boolean(
+      obscured &&
+        !obscured.hasAttribute("data-symbol-id") &&
+        !obscured.querySelector(".part"),
+    );
+  });
+
+  // Verify Inland family kalpa enters play cleanly and renders attached glyphs without leaking symbolId.
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-kalpa-override]").selectOption("inland-water");
+  assert.equal(await page.locator(".trial-kalpa-name").innerText(), "此境：鲸涛");
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  assert.equal(
+    await page
+      .locator(".trial-rule-card .trial-rule-kalpa[data-trial-active-kalpa='inland-water']")
+      .count(),
+    1,
+  );
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-trial-answer]").waitFor();
+  const attachedCards = await page
+    .locator(".part-card[data-card-display='attached']")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        hasSymbolId: node.hasAttribute("data-symbol-id"),
+        text: (node.textContent ?? "").trim(),
+      })),
+    );
+  for (const card of attachedCards) {
+    assert.equal(card.hasSymbolId, false);
+    assert.equal([...card.text].length, 1);
+  }
+
+  // Verify attached-card blur-to-base reveal animation on correct answer (Outland & Inland).
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='0']").click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-intro-surface").waitFor();
+  await page.locator("[data-trial-rule-override]").selectOption("outland-water");
+  await page.getByRole("button", { name: "进入", exact: true }).click();
+  await page.locator("[data-trial-answer]").waitFor();
+  const outlandAttachedCount = await page
+    .locator(".part-card[data-card-display='attached']")
+    .count();
+  assert.ok(outlandAttachedCount >= 1);
+  assert.equal(await page.locator(".part-card.is-attached-resolving").count(), 0);
+  const waterSymbolIds = new Set(
+    Object.entries(symData.symbols)
+      .filter(([, name]) => ["水", "氵", "冫", "雨"].includes(name))
+      .map(([id]) => Number(id)),
+  );
+  const outlandCardInfo = await page.locator(".part-card").evaluateAll((els) =>
+    els.map((el) => ({
+      symbolId: el.hasAttribute("data-symbol-id")
+        ? Number(el.getAttribute("data-symbol-id"))
+        : null,
+      attachedGlyph:
+        el.getAttribute("data-card-display") === "attached"
+          ? (el.textContent ?? "").trim()
+          : null,
+    })),
+  );
+  const outlandOptions = outlandCardInfo.map((card) => {
+    if (card.symbolId !== null) {
+      return [card.symbolId];
+    }
+    const bases = new Set();
+    for (const way of symData.chars[card.attachedGlyph ?? ""] ?? []) {
+      for (let i = 0; i < way.length; i += 1) {
+        if (way.every((id, j) => j === i || waterSymbolIds.has(id))) {
+          bases.add(way[i]);
+        }
+      }
+    }
+    return [...bases];
+  });
+  const outlandCombos = outlandOptions.reduce(
+    (acc, opts) => acc.flatMap((prev) => opts.map((opt) => [...prev, opt])),
+    [[]],
+  );
+  const comboKeys = new Set(
+    outlandCombos.map((combo) => [...combo].sort((a, b) => a - b).join(",")),
+  );
+  let outlandAnswer = "";
+  for (const [char, ways] of Object.entries(symData.chars)) {
+    if (
+      ways.some(
+        (way) =>
+          way.length === outlandCardInfo.length &&
+          comboKeys.has([...way].sort((a, b) => a - b).join(",")),
+      )
+    ) {
+      outlandAnswer = char;
+      break;
+    }
+  }
+  assert.ok(outlandAnswer, "expected solvable outland-water question");
+  await page.locator("[data-trial-answer]").fill(outlandAnswer);
+  await page.locator("[data-trial-submit]").click();
+  await page.locator(".parts.has-correct").waitFor();
+  assert.equal(
+    await page.locator(".part-card.is-attached-resolving").count(),
+    outlandAttachedCount,
+  );
+  const attachedAnim = await page
+    .locator(".part-card.is-attached-resolving")
+    .first()
+    .evaluate((el) => {
+      const from = el.querySelector(".part.is-attached-from");
+      const to = el.querySelector(".part.is-attached-to");
+      return {
+        fromAnim: from ? getComputedStyle(from).animationName : "",
+        toAnim: to ? getComputedStyle(to).animationName : "",
+        toDur: to ? getComputedStyle(to).animationDuration : "",
+        hasToContent: Boolean(to && to.innerHTML.trim().length > 0),
+      };
+    });
+  assert.match(attachedAnim.fromAnim, /trial-attached-blur-out/);
+  assert.equal(attachedAnim.toAnim, "trial-attached-blur-in");
+  assert.equal(attachedAnim.toDur, "0.34s");
+  assert.equal(attachedAnim.hasToContent, true);
+
+  // Verify Profundity special synergy red notes on Gestalt & Hallraum, and none on Composition.
+  await page.goto(testPageUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  if (!(await page.locator("[data-trial-kalpa-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  await page.locator("[data-trial-kalpa-override]").selectOption("profundity");
+  assert.equal(await page.locator(".trial-kalpa-name").innerText(), "渊深");
+  await page.locator("[data-trial-kalpa-continue]").click();
+  await page.locator(".trial-intro-surface").waitFor();
+  await page.locator("[data-trial-rule-override]").selectOption("gestalt");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".trial-rule-title strong")?.textContent?.trim() ===
+      "格式塔",
+  );
+  assert.equal(
+    await page.locator(".trial-rule-synergy").innerText(),
+    "本制限不受劫灰「渊深」影响。",
+  );
+  await page.locator("[data-trial-rule-override]").selectOption("hallraum");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".trial-rule-title strong")?.textContent?.trim() ===
+      "回声室",
+  );
+  assert.equal(
+    await page.locator(".trial-rule-synergy").innerText(),
+    "本制限不受劫灰「渊深」影响。",
+  );
+  await page.locator("[data-trial-rule-override]").selectOption("composition");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".trial-rule-title strong")?.textContent?.trim() ===
+      "构词法",
+  );
+  assert.equal(await page.locator(".trial-rule-synergy").count(), 0);
+
+  await page.goto(targetUrl, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "试炼", exact: true }).click();
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+    "尚未开放",
+  );
+  await page.locator("[data-trial-difficulty-value='0']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "0",
+  );
+  await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-intro-surface").waitFor();
+  if (!(await page.locator("[data-trial-rule-override]").isVisible())) {
+    await page.getByRole("button", { name: /调试入口/ }).click();
+  }
+  assert.equal(
+    await page.locator("[data-trial-rule-override] option[value='apophasis']").count(),
+    0,
+  );
+  assert.equal(
+    await page.locator("[data-trial-rule-override] option[value='zoetrope']").count(),
+    0,
+  );
+  assert.equal(
+    await page.locator("[data-trial-kalpa-override]").count(),
+    0,
   );
   assert.deepEqual(errors, []);
   console.log(

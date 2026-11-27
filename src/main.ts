@@ -62,8 +62,18 @@ import {
 import {
   TRIAL_ADVANCEMENT_AVAILABLE_MAX,
   TRIAL_ADVANCEMENT_MAX,
+  TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
   TrialProgressStore,
 } from "./game/trial-progress";
+import {
+  TRIAL_KALPA_DEFINITIONS,
+  getTrialKalpa,
+  isTrialKalpaId,
+  kalpaHidesTimer,
+  kalpaSynergyNotesForRule,
+  type TrialKalpaDefinition,
+  type TrialKalpaId,
+} from "./game/trial-kalpas";
 import {
   FALLBACK_TRIAL_RULE,
   loadTrialRules,
@@ -112,6 +122,12 @@ if (!rootElement) {
 
 const root: HTMLDivElement = rootElement;
 const experimentalPlay = root.hasAttribute("data-experimental-play");
+const previewTestPage = root.hasAttribute("data-preview-test");
+function currentTrialAdvancementAvailableMax(): number {
+  return previewTestPage && advancedSettingsOpen
+    ? TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX
+    : TRIAL_ADVANCEMENT_AVAILABLE_MAX;
+}
 const appBaseUrl = root.dataset.appBase
   ? new URL(root.dataset.appBase, document.baseURI).href
   : document.baseURI;
@@ -154,6 +170,8 @@ let animatedTrialObscuredCardIds = new Set<number>();
 let lastRenderedPaused = false;
 let lastTrialPaused = false;
 let lastTimerFraction = 1;
+let lastWrongPenaltySerial = 0;
+let trialPenaltyUntil = 0;
 let lastFugueTimerFractions: [number, number] = [1, 1];
 let advancedSettingsOpen = isDebugUnlocked();
 let trialDebugOpen = false;
@@ -198,7 +216,12 @@ const DIFFICULTY_NOTES: Record<
 const records = new LocalRecordStore();
 const cris = new CrisStore();
 const collection = new CollectionStore();
-const trialProgress = new TrialProgressStore();
+const trialProgress = new TrialProgressStore(
+  localStorage,
+  previewTestPage
+    ? TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX
+    : TRIAL_ADVANCEMENT_AVAILABLE_MAX,
+);
 const charDetails = new CharDetailStore(appBaseUrl);
 const tutorialDialog = createTutorialDialog(appBaseUrl);
 let resumeAfterTutorial = false;
@@ -1277,12 +1300,32 @@ document.addEventListener("click", (event) => {
       setupStartLayout();
     }
 
-    if (trialSession?.state.phase === "stage-intro") {
+    if (trialSession?.state.phase === "kalpa-intro") {
       if (
-        !advancedSettingsOpen &&
-        trialSession.state.forcedRuleId
+        !hasTrialDebugAccess() &&
+        trialSession.state.forcedKalpaId
       ) {
-        trialSession.setRuleOverride(null);
+        trialSession.setKalpaOverride(null);
+      } else {
+        renderTrialKalpaIntro(trialSession);
+      }
+      return;
+    }
+
+    if (trialSession?.state.phase === "stage-intro") {
+      if (!hasTrialDebugAccess()) {
+        let rerendered = false;
+        if (trialSession.state.forcedRuleId) {
+          trialSession.setRuleOverride(null);
+          rerendered = true;
+        }
+        if (trialSession.state.forcedKalpaId) {
+          trialSession.setKalpaOverride(null);
+          rerendered = true;
+        }
+        if (!rerendered) {
+          renderTrialStageIntro(trialSession);
+        }
       } else {
         renderTrialStageIntro(trialSession);
       }
@@ -1637,7 +1680,8 @@ type TrialAdvancementNoteKey =
   | "timing"
   | "timingModifier"
   | "initialSkips"
-  | "skipGrowth";
+  | "skipGrowth"
+  | "kalpa";
 
 const TRIAL_ADVANCEMENT_NOTE_KEYS: readonly TrialAdvancementNoteKey[] =
   [
@@ -1648,12 +1692,13 @@ const TRIAL_ADVANCEMENT_NOTE_KEYS: readonly TrialAdvancementNoteKey[] =
     "timingModifier",
     "initialSkips",
     "skipGrowth",
+    "kalpa",
   ];
 
 function trialAdvancementNoteTexts(
   level: number,
 ): Partial<Record<TrialAdvancementNoteKey, string>> {
-  if (level > TRIAL_ADVANCEMENT_AVAILABLE_MAX) {
+  if (level > currentTrialAdvancementAvailableMax()) {
     return { unavailable: "尚未开放" };
   }
   const config: TrialAdvancementConfig =
@@ -1686,9 +1731,14 @@ function trialAdvancementNoteTexts(
       initialSkips: "初始获得 1 次换题",
     };
   }
+  if (level === 4) {
+    return {
+      timingModifier:
+        "一星、二星制限作答时间减少 15%",
+    };
+  }
   return {
-    timingModifier:
-      "一星、二星制限作答时间减少 15%",
+    kalpa: "获得 1 项劫灰",
   };
 }
 
@@ -1716,6 +1766,7 @@ function effectiveTrialMaxUnlocked(): number {
   return trialEffectiveMaxUnlocked(
     trialProgress.maxUnlocked(),
     advancedSettingsOpen,
+    currentTrialAdvancementAvailableMax(),
   );
 }
 
@@ -1749,13 +1800,17 @@ function getTrialAdvancementAccess(
     completed: trialProgress.completed(level),
     scores,
     debugUnlocked: advancedSettingsOpen,
+    availableMax: currentTrialAdvancementAvailableMax(),
   });
 }
 
 function trialDifficultyBadgeMarkup(
   value: number,
-  _access: TrialAdvancementAccess,
+  access: TrialAdvancementAccess,
 ): string {
+  if (access.kind === "unavailable") {
+    return "";
+  }
   const completed = trialProgress.completed(value);
   const perfect = trialProgress.perfect(value);
   if (completed) {
@@ -1844,6 +1899,10 @@ function syncTrialAdvancementAccess(): void {
     const locked = access.kind === "locked";
     const ticketOnly = access.kind === "ticket-only";
     const unavailable = access.kind === "unavailable";
+    const completed = !unavailable && trialProgress.completed(value);
+    const perfect = !unavailable && trialProgress.perfect(value);
+    button.classList.toggle("is-cleared", completed);
+    button.classList.toggle("is-perfect", perfect);
     button.classList.toggle("is-locked", locked);
     button.classList.toggle("is-ticket-only", ticketOnly);
     button.classList.toggle("is-unavailable", unavailable);
@@ -2251,16 +2310,18 @@ function renderStart(initial: GameSettings = lastSettings): void {
                     ${Array.from(
                       { length: TRIAL_ADVANCEMENT_MAX + 1 },
                       (_, value) => {
-                        const completed =
-                          trialProgress.completed(value);
-                        const perfect =
-                          trialProgress.perfect(value);
                         const access = getTrialAdvancementAccess(
                           value,
                           scores,
                         );
                         const unavailable =
                           access.kind === "unavailable";
+                        const completed =
+                          !unavailable &&
+                          trialProgress.completed(value);
+                        const perfect =
+                          !unavailable &&
+                          trialProgress.perfect(value);
                         const locked = access.kind === "locked";
                         const ticketOnly =
                           access.kind === "ticket-only";
@@ -3098,12 +3159,72 @@ function trialRuleEmblemMarkup(
   `;
 }
 
+function trialKalpaFramedEmblemMarkup(
+  kalpa: TrialKalpaDefinition,
+  variant: "stage" | "result",
+): string {
+  return `
+    <span class="trial-kalpa-framed is-${variant}" aria-hidden="true">
+      <span class="trial-kalpa-framed-halo"></span>
+      <svg class="trial-kalpa-framed-svg" viewBox="0 0 160 160">
+        <g fill="none" stroke="currentColor" stroke-opacity="0.54" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter">
+          <path d="M 25.5 56 L 1.5 80 L 25.5 104"></path>
+          <path d="M 134.5 56 L 158.5 80 L 134.5 104"></path>
+        </g>
+        <path class="trial-kalpa-framed-plate" d="M 80 26.2 L 133.8 80 L 80 133.8 L 26.2 80 Z"></path>
+      </svg>
+      <span class="trial-kalpa-framed-glyph">
+        <img src="${escapeHtml(trialKalpaIconUrl(kalpa))}" alt="">
+      </span>
+    </span>
+  `;
+}
+
 function trialRuleMarkup(
   rule: TrialRuleDefinition,
   showDebug = false,
+  synergyNotes: readonly string[] = [],
+  kalpaIds: readonly TrialKalpaId[] = [],
 ): string {
+  const synergyMarkup = synergyNotes
+    .map(
+      (note) =>
+        `<p class="trial-rule-synergy">${escapeHtml(note)}</p>`,
+    )
+    .join("");
+  const kalpaSectionMarkup = kalpaIds
+    .map((id) => {
+      const kalpa = getTrialKalpa(id);
+      return `
+        <div class="trial-rule-kalpa" data-trial-active-kalpa="${escapeHtml(kalpa.id)}" data-trial-kalpa-peek-host>
+          ${trialKalpaFramedEmblemMarkup(kalpa, "stage")}
+          <div class="trial-rule-kalpa-copy">
+            <button class="trial-rule-kalpa-trigger" type="button" data-trial-kalpa-peek aria-expanded="false" aria-label="展开或收起劫灰「${escapeHtml(kalpa.name)}」效果">
+              <span class="trial-kalpa-band is-inline">
+                <strong>${escapeHtml(kalpa.name)}</strong>
+                <span>${escapeHtml(kalpa.english)}</span>
+              </span>
+              <svg class="trial-rule-kalpa-caret" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 6l4 4 4-4"></path>
+              </svg>
+            </button>
+            <div class="trial-rule-kalpa-details" data-trial-kalpa-details hidden>
+              <div class="trial-rule-kalpa-details-inner">
+                <p>${escapeHtml(kalpa.description.public)}</p>
+                ${
+                  showDebug
+                    ? `<p class="trial-rule-debug">${escapeHtml(kalpa.description.debug)}</p>`
+                    : ""
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
   return `
-    <section class="trial-rule-card">
+    <section class="trial-rule-card ${kalpaSectionMarkup ? "has-kalpa" : ""}">
       ${trialRuleEmblemMarkup(rule)}
       <div class="trial-rule-copy">
         <div class="trial-rule-title">
@@ -3111,14 +3232,170 @@ function trialRuleMarkup(
           <span>${escapeHtml(rule.english)}</span>
         </div>
         <p>${escapeHtml(rule.description.public)}</p>
+        ${synergyMarkup}
         ${
           showDebug
             ? `<p class="trial-rule-debug">${escapeHtml(rule.description.debug)}</p>`
             : ""
         }
       </div>
+      ${kalpaSectionMarkup}
     </section>
   `;
+}
+
+function trialKalpaIconUrl(
+  kalpa: TrialKalpaDefinition,
+): string {
+  return new URL(
+    `assets/trial-kalpas/${kalpa.icon}`,
+    appBaseUrl,
+  ).href;
+}
+
+function trialResultKalpaSectionMarkup(
+  kalpaIds: readonly TrialKalpaId[],
+): string {
+  if (kalpaIds.length === 0) {
+    return "";
+  }
+  return kalpaIds
+    .map((id) => {
+      const kalpa = getTrialKalpa(id);
+      return `
+        <section class="trial-result-kalpa" data-trial-active-kalpa="${escapeHtml(kalpa.id)}" aria-label="本局劫灰">
+          ${trialKalpaFramedEmblemMarkup(kalpa, "result")}
+          <div class="trial-result-kalpa-copy">
+            <span class="trial-kalpa-band is-inline">
+              <strong>${escapeHtml(kalpa.name)}</strong>
+              <span>${escapeHtml(kalpa.english)}</span>
+            </span>
+            <p>${escapeHtml(kalpa.description.public)}</p>
+          </div>
+        </section>
+      `;
+    })
+    .join("");
+}
+
+function trialKalpaOptionsMarkup(trial: TrialSession): string {
+  return TRIAL_KALPA_DEFINITIONS.map(
+    (kalpa) => `
+      <option value="${escapeHtml(kalpa.id)}" ${
+        trial.state.forcedKalpaId === kalpa.id
+          ? "selected"
+          : ""
+      }>
+        ${escapeHtml(kalpa.name)} · ${escapeHtml(kalpa.english)}${
+          kalpa.implemented ? "" : "（未实装）"
+        }
+      </option>
+    `,
+  ).join("");
+}
+
+function trialDebugKalpaSelectorMarkup(
+  trial: TrialSession,
+): string {
+  if (!hasTrialDebugAccess()) {
+    return "";
+  }
+  return `
+    <section class="trial-debug-rule" aria-labelledby="trial-debug-kalpa-title">
+      <div class="trial-debug-rule-heading">
+        <span>DEBUG</span>
+        <strong id="trial-debug-kalpa-title">劫灰覆写</strong>
+      </div>
+      <select data-trial-kalpa-override>
+        <option value="" ${
+          trial.state.forcedKalpaId === null
+            ? "selected"
+            : ""
+        }>默认</option>
+        ${trialKalpaOptionsMarkup(trial)}
+      </select>
+    </section>
+  `;
+}
+
+function renderTrialKalpaIntro(trial: TrialSession): void {
+  const state = trial.state;
+  const activeKalpa =
+    (state.kalpaIds[0]
+      ? getTrialKalpa(state.kalpaIds[0])
+      : null) ?? TRIAL_KALPA_DEFINITIONS[0];
+  const showDebug = hasTrialDebugAccess();
+  const debugKalpaSelector =
+    trialDebugKalpaSelectorMarkup(trial);
+  root.innerHTML = shell(
+    `
+      <main class="trial-kalpa-screen" data-trial-kalpa-screen="${escapeHtml(activeKalpa.id)}">
+        <section class="trial-kalpa-surface ${debugKalpaSelector ? "has-debug-rule" : ""}">
+          <div class="trial-kalpa-page-heading">
+            <svg class="trial-kalpa-wing" viewBox="0 0 34 32" aria-hidden="true">
+              <path d="M26 5 L15 16 L26 27" fill="none" stroke="currentColor" stroke-width="1.5"></path>
+              <path d="M18 8 L10 16 L18 24" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"></path>
+            </svg>
+            <h1>劫灰</h1>
+            <svg class="trial-kalpa-wing" viewBox="0 0 34 32" aria-hidden="true">
+              <path d="M8 5 L19 16 L8 27" fill="none" stroke="currentColor" stroke-width="1.5"></path>
+              <path d="M16 8 L24 16 L16 24" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"></path>
+            </svg>
+          </div>
+          <div class="trial-kalpa-altar">
+            <span class="trial-kalpa-altar-aura" aria-hidden="true"></span>
+            <svg class="trial-kalpa-geom" viewBox="0 0 240 240" aria-hidden="true">
+              <rect x="44" y="44" width="152" height="152" fill="none" stroke="currentColor" stroke-opacity="0.11" stroke-width="1"></rect>
+              <rect x="48" y="48" width="144" height="144" fill="none" stroke="var(--accent)" stroke-opacity="0.17" stroke-width="0.9" transform="rotate(45 120 120)"></rect>
+              <circle cx="120" cy="120" r="88" fill="none" stroke="currentColor" stroke-opacity="0.1" stroke-width="0.9"></circle>
+            </svg>
+            <span class="trial-kalpa-emblem">
+              <img src="${escapeHtml(trialKalpaIconUrl(activeKalpa))}" alt="${escapeHtml(activeKalpa.name)}">
+            </span>
+          </div>
+          <div class="trial-kalpa-name-wrap">
+            <span class="trial-kalpa-band is-name">
+              <strong class="trial-kalpa-name">${escapeHtml(activeKalpa.name)}</strong>
+              <span class="trial-kalpa-english">${escapeHtml(activeKalpa.english)}</span>
+            </span>
+          </div>
+          <section class="trial-kalpa-card" aria-label="劫灰效果">
+            <p class="trial-kalpa-description">${escapeHtml(activeKalpa.description.public)}</p>
+            ${
+              showDebug
+                ? `<p class="trial-rule-debug">${escapeHtml(activeKalpa.description.debug)}</p>`
+                : ""
+            }
+          </section>
+          ${debugKalpaSelector}
+          <div class="trial-intro-actions">
+            <button class="primary-action trial-start-stage" type="button" data-trial-kalpa-continue>
+              继续
+            </button>
+          </div>
+        </section>
+      </main>
+    `,
+    "play",
+  );
+  document
+    .querySelector<HTMLButtonElement>(
+      "[data-trial-kalpa-continue]",
+    )
+    ?.addEventListener("click", () => {
+      trial.proceedFromKalpaIntro();
+    });
+  document
+    .querySelector<HTMLSelectElement>(
+      "[data-trial-kalpa-override]",
+    )
+    ?.addEventListener("change", (event) => {
+      const select = event.currentTarget as HTMLSelectElement;
+      trial.setKalpaOverride(
+        isTrialKalpaId(select.value) ? select.value : null,
+      );
+    });
+  wireGameSettingsDialog();
 }
 
 interface TrialPartCardModel {
@@ -3138,7 +3415,25 @@ interface TrialPartCardModel {
   animateConsumed?: boolean;
   obscured?: boolean;
   animateObscured?: boolean;
+  chequyDirection?: TrialCard["chequyDirection"];
+  revealAttachedBase?: boolean;
 }
+
+const CHEQUY_DIRECTION_VECTORS: Readonly<
+  Record<
+    NonNullable<TrialCard["chequyDirection"]>,
+    { dx: number; dy: number; duration: string }
+  >
+> = {
+  n: { dx: 0, dy: -1, duration: "2.6s" },
+  ne: { dx: 1, dy: -1, duration: "3.68s" },
+  e: { dx: 1, dy: 0, duration: "2.6s" },
+  se: { dx: 1, dy: 1, duration: "3.68s" },
+  s: { dx: 0, dy: 1, duration: "2.6s" },
+  sw: { dx: -1, dy: 1, duration: "3.68s" },
+  w: { dx: -1, dy: 0, duration: "2.6s" },
+  nw: { dx: -1, dy: -1, duration: "3.68s" },
+};
 
 function trialBossAttemptsMarkup(
   state: TrialState,
@@ -3154,28 +3449,27 @@ function trialBossAttemptsMarkup(
   </span>`;
 }
 
-function trialPartCardsMarkup(
-  cards: TrialPartCardModel[],
-  twoByTwo = false,
+function buildTrialPartModel(
+  card: TrialPartCardModel,
   hideQuantityLabels = false,
   concealQuantityCards = false,
-): string {
-  const parts = cards.map((card) => {
-    const prefabricated =
-      card.displayMode === "compound" &&
-      Boolean(card.displayGlyph);
-    const attached =
-      card.displayMode === "attached" &&
-      Boolean(card.displayGlyph);
-    const wildcard = card.displayMode === "wildcard";
-    const quantity = card.displayMode === "quantity";
-    const coloredGroup =
-      card.groupColor === undefined
-        ? ""
-        : `is-dissonance-group is-group-${card.groupColor + 1}`;
-    const quantityVisible = quantity && !concealQuantityCards;
-    const quantityLabel =
-      quantityVisible && !hideQuantityLabels
+) {
+  const prefabricated =
+    card.displayMode === "compound" &&
+    Boolean(card.displayGlyph);
+  const attached =
+    card.displayMode === "attached" &&
+    Boolean(card.displayGlyph);
+  const negative = card.displayMode === "negative";
+  const wildcard = card.displayMode === "wildcard";
+  const quantity = card.displayMode === "quantity";
+  const coloredGroup =
+    card.groupColor === undefined
+      ? ""
+      : `is-dissonance-group is-group-${card.groupColor + 1}`;
+  const quantityVisible = quantity && !concealQuantityCards;
+  const quantityLabel =
+    quantityVisible && !hideQuantityLabels
       ? `×${
           card.remainingQuantity ??
           card.quantity ??
@@ -3183,55 +3477,86 @@ function trialPartCardsMarkup(
           1
         }`
       : "";
-    const overlay =
-      card.displayMode === "overlay" &&
-      card.components?.length === 2;
-    const overlayParts = overlay
-      ? card.components!.map((symbolId) =>
-          renderComponent(data!.component(symbolId), true),
-        )
-      : [];
-    return {
-      ...(overlay
-        ? {
-            html: `<span class="trial-overlay-parts">${overlayParts
-              .map(
-                (part, index) =>
-                  `<span class="trial-overlay-part is-${index === 0 ? "first" : "second"} ${part.long ? "is-long" : ""} ${part.isEnclosedFrame ? "is-enclosed-frame" : ""}">${part.html}</span>`,
-              )
-              .join("")}</span>`,
-            long: false,
-            hasAsset: false,
-            isEnclosedFrame: false,
-          }
-        : wildcard
-        ? {
-            html: `<span class="trial-wildcard-icon">${crisIconMarkup()}</span>`,
-            long: false,
-            hasAsset: false,
-            isEnclosedFrame: false,
-          }
-        : prefabricated || attached
+  const overlay =
+    card.displayMode === "overlay" &&
+    card.components?.length === 2;
+  const overlayParts = overlay
+    ? card.components!.map((symbolId) =>
+        renderComponent(data!.component(symbolId), true),
+      )
+    : [];
+  const rendered = overlay
+    ? {
+        html: `<span class="trial-overlay-parts">${overlayParts
+          .map(
+            (part, index) =>
+              `<span class="trial-overlay-part is-${index === 0 ? "first" : "second"} ${part.long ? "is-long" : ""} ${part.isEnclosedFrame ? "is-enclosed-frame" : ""}">${part.html}</span>`,
+          )
+          .join("")}</span>`,
+        long: false,
+        hasAsset: false,
+        isEnclosedFrame: false,
+      }
+    : wildcard
+      ? {
+          html: `<span class="trial-wildcard-icon">${crisIconMarkup()}</span>`,
+          long: false,
+          hasAsset: false,
+          isEnclosedFrame: false,
+        }
+      : prefabricated || attached
         ? {
             html: escapeHtml(card.displayGlyph!),
             long: false,
             hasAsset: false,
             isEnclosedFrame: false,
           }
-        : renderComponent(
-            data!.component(card.symbolId),
-            true,
-          )),
-      ...card,
-      prefabricated,
-      attached,
-      wildcard,
-      overlay,
-      quantity: quantityVisible,
-      quantityLabel,
-              coloredGroup,
-    };
-  });
+        : renderComponent(data!.component(card.symbolId), true);
+  const attachedBase =
+    attached && card.revealAttachedBase
+      ? renderComponent(data!.component(card.symbolId), true)
+      : null;
+  return {
+    ...rendered,
+    ...card,
+    prefabricated,
+    attached,
+    attachedBase,
+    negative,
+    wildcard,
+    overlay,
+    quantity: quantityVisible,
+    quantityLabel,
+    coloredGroup,
+  };
+}
+
+function trialCardInnerHtml(
+  part: ReturnType<typeof buildTrialPartModel>,
+): string {
+  const chequy =
+    part.chequyDirection && !part.obscured && !part.consumed
+      ? CHEQUY_DIRECTION_VECTORS[part.chequyDirection]
+      : null;
+  const partBody = part.attachedBase
+    ? `<span class="part is-attached-from" aria-hidden="true">${part.html}</span><span class="part is-attached-to ${part.attachedBase.long ? "is-long" : ""} ${part.attachedBase.isEnclosedFrame ? "is-enclosed-frame" : ""}">${part.attachedBase.html}</span>`
+    : `<span class="part ${part.long ? "is-long" : ""} ${part.isEnclosedFrame ? "is-enclosed-frame" : ""} ${part.prefabricated ? "is-prefabricated" : ""} ${part.overlay ? "is-overlay" : ""}">${part.html}</span>`;
+  return `${partBody}${part.quantity && part.quantityLabel ? `<span class="trial-quantity-badge" aria-hidden="true">${part.quantityLabel}</span>` : ""}${chequy ? `<span class="part-chequy-mask" aria-hidden="true" style="--chequy-dx:${chequy.dx};--chequy-dy:${chequy.dy};--chequy-duration:${chequy.duration}"></span>` : ""}`;
+}
+
+function trialPartCardsMarkup(
+  cards: TrialPartCardModel[],
+  twoByTwo = false,
+  hideQuantityLabels = false,
+  concealQuantityCards = false,
+): string {
+  const parts = cards.map((card) =>
+    buildTrialPartModel(
+      card,
+      hideQuantityLabels,
+      concealQuantityCards,
+    ),
+  );
   const cardAngles = [-0.8, 0.9, -0.35, 1.15, -1.05, 0.45];
   const cardOffsets = [1, 4, 0, 5, 2, 3];
   let cardIndex = 0;
@@ -3241,10 +3566,10 @@ function trialPartCardsMarkup(
         `<div class="part-row">${row
           .map(
             (part) =>
-              `<span class="part-card ${part.prefabricated ? "is-prefabricated" : ""} ${part.reductionPart ? "is-reduction-part" : ""} ${part.wildcard ? "is-wildcard" : ""} ${part.overlay ? "is-overlay" : ""} ${part.quantity ? "is-quantity" : ""} ${part.coloredGroup} ${part.partiallyConsumed ? "is-partially-consumed" : ""} ${part.consumed ? "is-consumed" : ""} ${part.animateConsumed ? "is-consumed-new" : ""} ${part.obscured ? "is-obscured" : ""} ${part.animateObscured ? "is-obscuring" : ""}" data-card-uid="${part.uid}" data-card-source="${part.source ?? "answer"}" ${part.groupColor === undefined ? "" : `data-card-group="${part.groupColor}"`} ${part.obscured ? 'aria-label="已遮挡部件" aria-disabled="true"' : part.wildcard ? 'data-card-display="wildcard" aria-label="通配部件"' : part.overlay ? 'data-card-display="overlay" aria-label="叠印部件"' : part.quantity ? `data-card-display="quantity" aria-label="复沓部件 ${escapeHtml(data!.component(part.symbolId).name)}${part.quantityLabel ? ` ${part.quantityLabel}` : ""}"` : part.prefabricated ? `data-card-display="prefabricated" aria-label="预组汉字 ${escapeHtml(part.displayGlyph!)}"` : part.attached ? `data-card-display="attached" aria-label="复合部件 ${escapeHtml(part.displayGlyph!)}"` : `data-symbol-id="${part.symbolId}"`} ${part.consumed ? 'aria-hidden="true"' : ""} style="--card-index:${cardIndex};--card-angle:${cardAngles[cardIndex % cardAngles.length]}deg;--card-offset:${cardOffsets[cardIndex++ % cardOffsets.length]}px">${
+              `<span class="part-card ${part.prefabricated ? "is-prefabricated" : ""} ${part.negative ? "is-negative" : ""} ${part.reductionPart ? "is-reduction-part" : ""} ${part.wildcard ? "is-wildcard" : ""} ${part.overlay ? "is-overlay" : ""} ${part.quantity ? "is-quantity" : ""} ${part.coloredGroup} ${part.partiallyConsumed ? "is-partially-consumed" : ""} ${part.consumed ? "is-consumed" : ""} ${part.animateConsumed ? "is-consumed-new" : ""} ${part.obscured ? "is-obscured" : ""} ${part.animateObscured ? "is-obscuring" : ""} ${part.chequyDirection && !part.obscured && !part.consumed ? "is-chequy" : ""} ${part.attachedBase ? "is-attached-resolving" : ""}" data-card-uid="${part.uid}" data-card-source="${part.source ?? "answer"}" ${part.groupColor === undefined ? "" : `data-card-group="${part.groupColor}"`} ${part.chequyDirection && !part.obscured && !part.consumed ? `data-card-chequy="${part.chequyDirection}"` : ""} ${part.obscured ? 'aria-label="已遮挡部件" aria-disabled="true"' : part.wildcard ? 'data-card-display="wildcard" aria-label="通配部件"' : part.overlay ? 'data-card-display="overlay" aria-label="叠印部件"' : part.negative ? `data-card-display="negative" aria-label="负数部件 ${escapeHtml(data!.component(part.symbolId).name)}"` : part.quantity ? `data-card-display="quantity" aria-label="复沓部件 ${escapeHtml(data!.component(part.symbolId).name)}${part.quantityLabel ? ` ${part.quantityLabel}` : ""}"` : part.prefabricated ? `data-card-display="prefabricated" aria-label="预组汉字 ${escapeHtml(part.displayGlyph!)}"` : part.attached ? `data-card-display="attached" aria-label="复合部件 ${escapeHtml(part.displayGlyph!)}"` : `data-symbol-id="${part.symbolId}"`} ${part.consumed ? 'aria-hidden="true"' : ""} style="--card-index:${cardIndex};--card-angle:${cardAngles[cardIndex % cardAngles.length]}deg;--card-offset:${cardOffsets[cardIndex++ % cardOffsets.length]}px">${
                 part.obscured && !part.animateObscured
                   ? ""
-                  : `<span class="part ${part.long ? "is-long" : ""} ${part.isEnclosedFrame ? "is-enclosed-frame" : ""} ${part.prefabricated ? "is-prefabricated" : ""} ${part.overlay ? "is-overlay" : ""}">${part.html}</span>${part.quantity && part.quantityLabel ? `<span class="trial-quantity-badge" aria-hidden="true">${part.quantityLabel}</span>` : ""}`
+                  : trialCardInnerHtml(part)
               }</span>`,
           )
           .join("")}</div>`,
@@ -3263,6 +3588,40 @@ function updateTrialTimer(state: TrialState): void {
   if (!timerRing || !timerProgress) {
     return;
   }
+  const hideTimer = kalpaHidesTimer(state.kalpaIds);
+  timerRing.classList.toggle("is-timer-hidden", hideTimer);
+  if (hideTimer) {
+    const circumference = 2 * Math.PI * 32;
+    if (state.wrongPenaltySerial !== lastWrongPenaltySerial) {
+      lastWrongPenaltySerial = state.wrongPenaltySerial;
+    }
+    timerProgress.style.strokeDasharray =
+      `${circumference} ${circumference}`;
+    timerProgress.style.strokeDashoffset = "0";
+    timerRing.classList.remove(
+      "is-penalty-cut",
+      "is-time-restored",
+      "is-urgent",
+    );
+    timerRing.classList.toggle("is-paused", state.paused);
+    timerRing.classList.toggle(
+      "is-correct",
+      state.feedback === "correct",
+    );
+    timerRing.setAttribute(
+      "aria-label",
+      state.paused ? "继续" : "暂停",
+    );
+    timerRing.setAttribute(
+      "aria-pressed",
+      String(state.paused),
+    );
+    if (partsPanel) {
+      partsPanel.classList.remove("is-tense");
+      partsPanel.style.removeProperty("--card-tense-fill");
+    }
+    return;
+  }
   const limit =
     state.timeLimit ||
     (state.phase === "boss"
@@ -3274,6 +3633,19 @@ function updateTrialTimer(state: TrialState): void {
   );
   const circumference = 2 * Math.PI * 32;
   const previousFraction = lastTimerFraction;
+  const now = performance.now();
+  const wrongPenalized =
+    state.wrongPenaltySerial !== lastWrongPenaltySerial;
+  if (wrongPenalized) {
+    lastWrongPenaltySerial = state.wrongPenaltySerial;
+  }
+  const pausePenalized =
+    state.paused && previousFraction > fraction + 0.001;
+  if (wrongPenalized || pausePenalized) {
+    trialPenaltyUntil = now + 380;
+  }
+  const penaltyCut =
+    wrongPenalized || pausePenalized || now < trialPenaltyUntil;
   const timeBonus =
     trialRules?.rules[state.ruleId]?.timing
       .correctBonusSeconds ?? 0;
@@ -3286,21 +3658,24 @@ function updateTrialTimer(state: TrialState): void {
   timerProgress.style.strokeDashoffset = String(
     circumference * (1 - fraction),
   );
-  timerRing.classList.toggle(
-    "is-penalty-cut",
-    state.paused && previousFraction > fraction + 0.001,
-  );
+  if (wrongPenalized || pausePenalized) {
+    timerProgress.style.setProperty(
+      "--timer-penalty-from-offset",
+      String(circumference * (1 - previousFraction)),
+    );
+    timerProgress.style.setProperty(
+      "--timer-penalty-to-offset",
+      String(circumference * (1 - fraction)),
+    );
+    if (timerRing.classList.contains("is-penalty-cut")) {
+      timerRing.classList.remove("is-penalty-cut");
+      void timerRing.offsetWidth;
+    }
+  }
+  timerRing.classList.toggle("is-penalty-cut", penaltyCut);
   timerRing.classList.toggle(
     "is-time-restored",
     timeRestored,
-  );
-  timerProgress.style.setProperty(
-    "--timer-penalty-from-offset",
-    String(circumference * (1 - previousFraction)),
-  );
-  timerProgress.style.setProperty(
-    "--timer-penalty-to-offset",
-    String(circumference * (1 - fraction)),
   );
   timerProgress.style.setProperty(
     "--timer-restore-from-offset",
@@ -3358,19 +3733,57 @@ function updateTrialObscuration(state: TrialState): void {
       ? (state.boss?.initialCards ?? [])
       : (state.current?.displayCards ?? []);
   for (const card of cards) {
-    if (!card.obscured) {
-      continue;
-    }
     const element =
       document.querySelector<HTMLElement>(
         `[data-card-uid="${card.uid}"]`,
       );
-    if (
-      !element ||
-      element.classList.contains("is-obscured")
-    ) {
+    if (!element) {
       continue;
     }
+    if (!card.obscured) {
+      if (!element.classList.contains("is-obscured")) {
+        continue;
+      }
+      const part = buildTrialPartModel(card);
+      if (!element.querySelector(".part")) {
+        element.innerHTML = trialCardInnerHtml(part);
+      }
+      element.classList.remove(
+        "is-obscured",
+        "is-obscuring",
+      );
+      element.classList.add("is-unobscuring");
+      element.removeAttribute("aria-disabled");
+      if (part.attached && part.displayGlyph) {
+        element.removeAttribute("data-symbol-id");
+        element.setAttribute("data-card-display", "attached");
+        element.setAttribute(
+          "aria-label",
+          `复合部件 ${part.displayGlyph}`,
+        );
+      } else {
+        element.removeAttribute("aria-label");
+        element.setAttribute(
+          "data-symbol-id",
+          String(card.symbolId),
+        );
+      }
+      animatedTrialObscuredCardIds.delete(card.uid);
+      window.setTimeout(() => {
+        if (
+          !element.isConnected ||
+          element.classList.contains("is-obscured")
+        ) {
+          return;
+        }
+        element.classList.remove("is-unobscuring");
+      }, 170);
+      continue;
+    }
+    if (element.classList.contains("is-obscured")) {
+      continue;
+    }
+    element.classList.remove("is-unobscuring", "is-chequy");
     element.classList.add(
       "is-obscured",
       "is-obscuring",
@@ -3381,13 +3794,20 @@ function updateTrialObscuration(state: TrialState): void {
     );
     element.setAttribute("aria-disabled", "true");
     element.removeAttribute("data-symbol-id");
+    element.removeAttribute("data-card-display");
+    element.removeAttribute("data-card-chequy");
     animatedTrialObscuredCardIds.add(card.uid);
     window.setTimeout(() => {
-      if (!element.isConnected) {
+      if (
+        !element.isConnected ||
+        !element.classList.contains("is-obscured")
+      ) {
         return;
       }
       element.classList.remove("is-obscuring");
       element.querySelector(".part")?.remove();
+      element.querySelector(".trial-quantity-badge")?.remove();
+      element.querySelector(".part-chequy-mask")?.remove();
     }, 200);
   }
 }
@@ -3440,7 +3860,9 @@ function trialDebugRuleSelectorMarkup(
     return "";
   }
   const options = sortTrialRulesByStars(
-    Object.values(trialRules.rules),
+    Object.values(trialRules.rules).filter(
+      (rule) => previewTestPage || !rule.previewOnly,
+    ),
   )
     .map(
       (rule) => `
@@ -3460,14 +3882,41 @@ function trialDebugRuleSelectorMarkup(
         <span>DEBUG</span>
         <strong id="trial-debug-rule-title">覆写</strong>
       </div>
-      <select data-trial-rule-override>
-        <option value="" ${
-          trial.state.forcedRuleId === null
-            ? "selected"
-            : ""
-        }>默认</option>
-        ${options}
-      </select>
+      ${
+        previewTestPage
+          ? `<div class="trial-debug-rule-controls">
+              <div class="trial-debug-rule-row">
+                <label for="trial-debug-rule-select">制限</label>
+                <select id="trial-debug-rule-select" data-trial-rule-override>
+                  <option value="" ${
+                    trial.state.forcedRuleId === null
+                      ? "selected"
+                      : ""
+                  }>默认</option>
+                  ${options}
+                </select>
+              </div>
+              <div class="trial-debug-rule-row">
+                <label for="trial-debug-kalpa-select">劫灰</label>
+                <select id="trial-debug-kalpa-select" data-trial-kalpa-override>
+                  <option value="" ${
+                    trial.state.forcedKalpaId === null
+                      ? "selected"
+                      : ""
+                  }>默认</option>
+                  ${trialKalpaOptionsMarkup(trial)}
+                </select>
+              </div>
+            </div>`
+          : `<select data-trial-rule-override>
+              <option value="" ${
+                trial.state.forcedRuleId === null
+                  ? "selected"
+                  : ""
+              }>默认</option>
+              ${options}
+            </select>`
+      }
     </section>
   `;
 }
@@ -3477,6 +3926,10 @@ function renderTrialStageIntro(trial: TrialSession): void {
   const rule =
     trialRules?.rules[state.ruleId] ??
     FALLBACK_TRIAL_RULE;
+  const synergyNotes = kalpaSynergyNotesForRule(
+    state.kalpaIds,
+    rule,
+  );
   const previousStagePosition =
     (((state.stage - 1) / TRIAL_STAGE_COUNT) * 100).toFixed(3);
   const stagePosition = (
@@ -3488,7 +3941,7 @@ function renderTrialStageIntro(trial: TrialSession): void {
   root.innerHTML = shell(
     `
       <main class="trial-intro-screen">
-        <section class="trial-intro-surface ${debugRuleSelector ? "has-debug-rule" : ""}">
+        <section class="trial-intro-surface ${debugRuleSelector ? "has-debug-rule" : ""} ${state.kalpaIds.length > 0 ? "has-kalpa" : ""}">
           <div class="trial-stage-progress" role="progressbar" aria-label="试炼进度" aria-valuemin="1" aria-valuemax="${TRIAL_STAGE_COUNT}" aria-valuenow="${state.stage}" style="--stage-from:${previousStagePosition}%;--stage-to:${stagePosition}%">
             <span class="trial-stage-progress-fill" aria-hidden="true"></span>
             <span class="trial-stage-progress-marker" aria-hidden="true"></span>
@@ -3502,7 +3955,12 @@ function renderTrialStageIntro(trial: TrialSession): void {
               <path d="m9 3 9 9-9 9"></path>
             </svg>
           </div>
-          ${trialRuleMarkup(rule, hasTrialDebugAccess())}
+          ${trialRuleMarkup(
+            rule,
+            hasTrialDebugAccess(),
+            synergyNotes,
+            state.kalpaIds,
+          )}
           ${debugRuleSelector}
           <div class="trial-intro-actions">
             <button class="primary-action trial-start-stage" type="button" data-trial-begin>
@@ -3582,6 +4040,35 @@ function renderTrialStageIntro(trial: TrialSession): void {
         }
         trial.setRuleOverride(select.value || null);
       })();
+    });
+  document
+    .querySelector<HTMLSelectElement>(
+      "[data-trial-kalpa-override]",
+    )
+    ?.addEventListener("change", (event) => {
+      const select = event.currentTarget as HTMLSelectElement;
+      trial.setKalpaOverride(
+        isTrialKalpaId(select.value) ? select.value : null,
+      );
+    });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-trial-kalpa-peek]")
+    .forEach((button) => {
+      button.addEventListener("click", () => {
+        const host = button.closest<HTMLElement>(
+          "[data-trial-kalpa-peek-host]",
+        );
+        const details = host?.querySelector<HTMLElement>(
+          "[data-trial-kalpa-details]",
+        );
+        if (!host || !details) {
+          return;
+        }
+        const open = !host.classList.contains("is-open");
+        host.classList.toggle("is-open", open);
+        button.setAttribute("aria-expanded", String(open));
+        details.hidden = !open;
+      });
     });
   wireGameSettingsDialog();
 }
@@ -4028,12 +4515,12 @@ function renderTrialGame(trial: TrialSession): void {
       .map((card) => card.uid),
   );
   const bossKey = isBoss
-    ? `${state.stage}|${(state.boss?.initialCards ?? [])
+    ? `${state.stage}|${state.bossIndexInStage}|${(state.boss?.initialCards ?? [])
         .map((card) => `${card.uid}:${card.symbolId}`)
         .join(",")}`
     : "";
   const questionKey = isBoss
-    ? `${state.stage}|boss|${state.boss?.initialCards
+    ? `${state.stage}|boss|${state.bossIndexInStage}|${state.boss?.initialCards
         .map((card) => `${card.uid}:${card.symbolId}`)
         .join(",")}`
     : `${state.stage}|${state.questionInStage}|${state.current?.char}|${(state.current?.displayCards ?? [])
@@ -4050,6 +4537,7 @@ function renderTrialGame(trial: TrialSession): void {
   }
   if (questionEnter) {
     animatedTrialObscuredCardIds.clear();
+    trialPenaltyUntil = 0;
   }
   if (bossEntering) {
     animatedTrialConsumedCardIds.clear();
@@ -4109,8 +4597,16 @@ function renderTrialGame(trial: TrialSession): void {
           obscured:
             keepInheritedObscured && card.obscured,
           animateObscured:
+            !questionEnter &&
             !state.revealing &&
             newlyObscuredCardIds.includes(card.uid),
+          chequyDirection:
+            !state.revealing &&
+            !consumedCardIds.has(card.uid)
+              ? card.chequyDirection
+              : undefined,
+          revealAttachedBase:
+            correct && !(keepInheritedObscured && card.obscured),
         };
       })
     : (state.current?.displayCards ?? []).map((card) => ({
@@ -4127,8 +4623,14 @@ function renderTrialGame(trial: TrialSession): void {
         obscured:
           keepInheritedObscured && card.obscured,
         animateObscured:
+          !questionEnter &&
           !state.revealing &&
           newlyObscuredCardIds.includes(card.uid),
+        chequyDirection: !state.revealing
+          ? card.chequyDirection
+          : undefined,
+        revealAttachedBase:
+          correct && !(keepInheritedObscured && card.obscured),
       }));
   lastTrialQuestionKey = questionKey;
   const densityClass =
@@ -4163,16 +4665,18 @@ function renderTrialGame(trial: TrialSession): void {
                 activeRule ?? FALLBACK_TRIAL_RULE,
                 "trial-hud-rule-emblem",
               )}
-              <div class="progress-stack ${isBoss ? `is-trial-boss ${bossEntering ? "is-trial-boss-enter" : ""}` : ""}">
+              <div class="progress-stack ${isBoss ? `is-trial-boss ${bossEntering ? "is-trial-boss-enter" : ""}` : ""} ${state.kalpaIds.length > 0 ? "has-kalpa" : ""}" ${state.kalpaIds.length > 0 ? `data-trial-hud-kalpa="${escapeHtml(state.kalpaIds.join(","))}"` : ""}>
                 <span class="question-progress">${
                   isBoss
-                    ? `${trialStageName(state.stage)} · ACTKEEPER`
+                    ? state.bossesPerStage > 1
+                      ? `${trialStageName(state.stage)} · ACTKEEPER #${state.bossIndexInStage}`
+                      : `${trialStageName(state.stage)} · ACTKEEPER`
                     : `${trialStageName(state.stage)} · 道中#${state.questionInStage}`
                 }</span>
                 <small class="trial-mode-caption">${activeTrialTicketRun ? "试炼模式 · 试玩" : "试炼模式"}</small>
               </div>
             </div>
-            <button class="timer-ring" type="button" data-trial-timer aria-label="${state.paused ? "继续" : "暂停"}，剩余 ${state.remaining} 秒" aria-pressed="${state.paused}" ${state.revealing ? "disabled" : ""}>
+            <button class="timer-ring ${kalpaHidesTimer(state.kalpaIds) ? "is-timer-hidden" : ""}" type="button" data-trial-timer aria-label="${kalpaHidesTimer(state.kalpaIds) ? (state.paused ? "继续" : "暂停") : `${state.paused ? "继续" : "暂停"}，剩余 ${state.remaining} 秒`}" aria-pressed="${state.paused}" ${state.revealing ? "disabled" : ""}>
               <svg viewBox="0 0 80 80" aria-hidden="true">
                 <circle class="timer-track" cx="40" cy="40" r="32"></circle>
                 <circle class="timer-progress" data-trial-timer-progress cx="40" cy="40" r="32"></circle>
@@ -4436,6 +4940,8 @@ function trialReviewCardMarkup(
           }`
         : card.displayMode === "compound"
         ? card.displayGlyph ?? ""
+        : card.displayMode === "negative"
+        ? `−${data!.component(card.symbolId).name}`
         : data!.component(card.symbolId).name,
     )
     .join(" ");
@@ -4478,6 +4984,8 @@ function trialReviewCardMarkup(
                 }</small></span>`
               : card.displayMode === "compound"
               ? `<span class="review-part is-prefabricated">${escapeHtml(card.displayGlyph ?? "")}</span>`
+              : card.displayMode === "negative"
+              ? `<span class="review-part is-negative">${renderComponent(data!.component(card.symbolId)).html}</span>`
               : `<span class="review-part ${card.reductionPart ? "is-reduction-part" : ""}">${renderComponent(data!.component(card.symbolId)).html}</span>`,
           )
           .join("")}
@@ -4508,6 +5016,7 @@ function renderTrialResults(trial: TrialSession): void {
     reachedStage: result.reachedStage,
     stageName: trialStageName(result.reachedStage),
     ruleName: resultRule.name,
+    kalpaNames: state.kalpaIds.map((id) => getTrialKalpa(id).name),
     history: state.history.map((item) => {
       const levels = item.answerDetails.map((detail) =>
         data!.levels.get(detail.char),
@@ -4526,7 +5035,6 @@ function renderTrialResults(trial: TrialSession): void {
   let reviewIndex = 0;
   const stageSections = [...byStage.entries()]
     .map(([stage, items]) => {
-      let stageCardIndex = 0;
       const rule =
         (items[0]
           ? trialRules?.rules[items[0].ruleId]
@@ -4536,9 +5044,13 @@ function renderTrialResults(trial: TrialSession): void {
         <section class="trial-result-stage">
           <header>
             <h2>${trialStageName(stage)}</h2>
-            <small>${items.filter((item) => item.ok).length} / ${state.questionsPerStage + 1}</small>
+            <small>${items.filter((item) => item.ok).length} / ${state.questionsPerStage + state.bossesPerStage}</small>
           </header>
-          ${trialRuleMarkup(rule, hasTrialDebugAccess())}
+          ${trialRuleMarkup(
+            rule,
+            hasTrialDebugAccess(),
+            kalpaSynergyNotesForRule(state.kalpaIds, rule),
+          )}
           <ol class="review-list trial-review-list">
             ${items
               .flatMap((item) => {
@@ -4554,11 +5066,10 @@ function renderTrialResults(trial: TrialSession): void {
                 return Array.from(
                   { length: detailCount },
                   (_, detailIndex) => {
-                    stageCardIndex += 1;
                     return trialReviewCardMarkup(
                       item,
                       reviewIndex++,
-                      stageCardIndex,
+                      item.slot,
                       detailIndex,
                     );
                   },
@@ -4627,7 +5138,9 @@ function renderTrialResults(trial: TrialSession): void {
                 : ""
             }</div>
           </header>
-          <div class="trial-result-scroll">${stageSections}</div>
+          <div class="trial-result-scroll">${trialResultKalpaSectionMarkup(
+            state.kalpaIds,
+          )}${stageSections}</div>
           <div class="result-actions">
             ${againButtonMarkup}
             <button class="result-share" type="button" data-share>分享</button>
@@ -4780,7 +5293,9 @@ function renderTrialResults(trial: TrialSession): void {
 }
 
 function renderTrial(trial: TrialSession): void {
-  if (trial.state.phase === "stage-intro") {
+  if (trial.state.phase === "kalpa-intro") {
+    renderTrialKalpaIntro(trial);
+  } else if (trial.state.phase === "stage-intro") {
     renderTrialStageIntro(trial);
   } else if (trial.state.phase === "results") {
     renderTrialResults(trial);
@@ -4813,6 +5328,8 @@ function startTrial(settings: GameSettings): void {
   animatedTrialObscuredCardIds = new Set();
   lastTrialPaused = false;
   lastTimerFraction = 1;
+  lastWrongPenaltySerial = 0;
+  trialPenaltyUntil = 0;
   lastFugueTimerFractions = [1, 1];
   lastSettings = structuredClone(settings);
   trialSession = new TrialSession(
@@ -4823,6 +5340,10 @@ function startTrial(settings: GameSettings): void {
         return;
       }
       const active = trialSession;
+      if (event === "kalpa") {
+        renderTrialKalpaIntro(active);
+        return;
+      }
       if (event === "rule") {
         renderTrialStageIntro(active);
         return;
@@ -4867,6 +5388,7 @@ function startTrial(settings: GameSettings): void {
               ? trialAdvancementUnlockedByFirstClear(
                   settings.trialAdvancement,
                   wasCompleted,
+                  currentTrialAdvancementAvailableMax(),
                 )
               : null;
           if (unlocked !== null) {
@@ -4900,8 +5422,9 @@ function startTrial(settings: GameSettings): void {
     trialRuntimeData.composition,
     trialRuntimeData.assonance,
     trialRuntimeData.wordAnswers,
+    { testPreview: previewTestPage },
   );
-  renderTrialStageIntro(trialSession);
+  renderTrial(trialSession);
 }
 
 function renderResults(game: GameSession): void {

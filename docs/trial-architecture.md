@@ -8,8 +8,9 @@
 | --- | --- | --- |
 | 运行时规则 | `public/data/trial-rules.json` | 唯一可被游戏加载的活动规则、显示数据、选池策略和判题策略 |
 | 规则校验 | `src/game/trial-rules.ts` | v3 数据契约、枚举校验、逐幕星级池与无重复抽选 |
-| 会话引擎 | `src/game/trial.ts` | 题目生成、卡片消费、判题、计时、历史与结算状态 |
-| 页面适配 | `src/main.ts`、`src/styles.css` | DOM、输入、动画和页面导航 |
+| 劫灰注册表 | `src/game/trial-kalpas.ts` | 12 项劫灰定义、互斥与联动声明、计时/惩罚辅助函数 |
+| 会话引擎 | `src/game/trial.ts` | 题目生成、卡片消费、判题、计时、劫灰状态、历史与结算状态 |
+| 页面适配 | `src/main.ts`、`src/styles.css` | DOM、输入、动画、劫灰页和页面导航 |
 
 `src/game/trial-runtime-data.ts` 只负责按规则加载拼音、繁简、格式塔、词池和
 扩展答案数据。页面不得继续堆叠规则专属的数据加载条件。
@@ -23,8 +24,10 @@
 - `description.debug`：调试模式追加显示的参数说明。
 - `description.internal`：开发维护用的完整效果说明，不进入 UI。
 
-`docs/trial-rules.csv` 是 32 条活动规则的六列审阅表，列为中文名、英文名、id、
+`docs/trial-rules.csv` 是 34 条活动规则的六列审阅表，列为中文名、英文名、id、
 星级、显示规则和调试规则。它只维护活动规则清单；归档规则不混入此表。
+劫灰（Kalpa）系统的定位、12 项规格、视觉语言与排期见
+[trial-kalpas-plan.md](trial-kalpas-plan.md)。
 应用新的 opinion 时使用
 `npm run apply:trial-rules-opinion -- <opinion.csv>`；脚本只更新名称、英文名、
 星级和两层显示文案，并同步当前审阅表。

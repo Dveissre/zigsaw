@@ -203,4 +203,32 @@ describe("trial sharing", () => {
       ].join("\n"),
     );
   });
+
+  it("inserts the kalpa line with the fixed emoji when kalpas are active", () => {
+    const text = buildTrialShareText({
+      advancement: 5,
+      title: "雾径得津",
+      correctCount: 63,
+      reachedStage: 7,
+      stageName: "第七幕",
+      ruleName: "半韵法",
+      kalpaNames: ["完璧"],
+      history: [
+        { ok: true, kind: "normal", stage: 7, level: 1 },
+        { ok: true, kind: "normal", stage: 7, level: 2 },
+        { ok: true, kind: "boss", stage: 7 },
+      ],
+    });
+    expect(text).toBe(
+      [
+        "◈ ZIGSAW - 试炼 - 进阶 5",
+        "🌄 雾径得津",
+        "🔷 63 题﹫第七幕「半韵法」",
+        "🌑 劫灰「完璧」",
+        "⬜🟩🟪",
+        "",
+        "https://dveissre.github.io/zigsaw/",
+      ].join("\n"),
+    );
+  });
 });

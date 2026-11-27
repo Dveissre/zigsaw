@@ -10,6 +10,7 @@ export interface TrialAdvancementConfig {
   skipGrantEveryStages: number;
   threeStarTimeMultiplier: number;
   lowStarTimeMultiplier: number;
+  kalpaCount: number;
 }
 
 const LEVEL_FOUR_CONFIG: TrialAdvancementConfig = {
@@ -19,6 +20,13 @@ const LEVEL_FOUR_CONFIG: TrialAdvancementConfig = {
   skipGrantEveryStages: 3,
   threeStarTimeMultiplier: 1,
   lowStarTimeMultiplier: 0.85,
+  kalpaCount: 0,
+};
+
+const LEVEL_FIVE_CONFIG: TrialAdvancementConfig = {
+  ...LEVEL_FOUR_CONFIG,
+  level: 5,
+  kalpaCount: 1,
 };
 
 const ADVANCEMENT_CONFIGS = [
@@ -29,6 +37,7 @@ const ADVANCEMENT_CONFIGS = [
     skipGrantEveryStages: 2,
     threeStarTimeMultiplier: 1.3,
     lowStarTimeMultiplier: 1,
+    kalpaCount: 0,
   },
   {
     level: 1,
@@ -37,6 +46,7 @@ const ADVANCEMENT_CONFIGS = [
     skipGrantEveryStages: 3,
     threeStarTimeMultiplier: 1.3,
     lowStarTimeMultiplier: 1,
+    kalpaCount: 0,
   },
   {
     level: 2,
@@ -45,6 +55,7 @@ const ADVANCEMENT_CONFIGS = [
     skipGrantEveryStages: 3,
     threeStarTimeMultiplier: 1,
     lowStarTimeMultiplier: 1,
+    kalpaCount: 0,
   },
   {
     level: 3,
@@ -53,13 +64,15 @@ const ADVANCEMENT_CONFIGS = [
     skipGrantEveryStages: 3,
     threeStarTimeMultiplier: 1,
     lowStarTimeMultiplier: 1,
+    kalpaCount: 0,
   },
   LEVEL_FOUR_CONFIG,
-  // Levels 5-7 are reserved for future mechanics. Until those mechanics
-  // exist, they retain the fully resolved level-four baseline.
-  ...[5, 6, 7].map(
+  LEVEL_FIVE_CONFIG,
+  // Levels 6-7 are reserved for future mechanics. Until those mechanics
+  // exist, they retain the level-five baseline.
+  ...[6, 7].map(
     (level): TrialAdvancementConfig => ({
-      ...LEVEL_FOUR_CONFIG,
+      ...LEVEL_FIVE_CONFIG,
       level,
     }),
   ),
@@ -93,12 +106,13 @@ export function trialAdvancementTimeMultiplier(
 export function trialAdvancementUnlockedByFirstClear(
   level: number,
   wasCompleted: boolean,
+  availableMax = TRIAL_ADVANCEMENT_AVAILABLE_MAX,
 ): number | null {
   if (
     wasCompleted ||
     !Number.isInteger(level) ||
     level < 0 ||
-    level >= TRIAL_ADVANCEMENT_AVAILABLE_MAX
+    level >= availableMax
   ) {
     return null;
   }
@@ -108,10 +122,11 @@ export function trialAdvancementUnlockedByFirstClear(
 export function trialEffectiveMaxUnlocked(
   persistedMaxUnlocked: number,
   debugUnlocked: boolean,
+  availableMax = TRIAL_ADVANCEMENT_AVAILABLE_MAX,
 ): number {
   return debugUnlocked
-    ? TRIAL_ADVANCEMENT_AVAILABLE_MAX
-    : persistedMaxUnlocked;
+    ? availableMax
+    : Math.min(availableMax, persistedMaxUnlocked);
 }
 
 export interface TrialGateRequirement {
@@ -162,6 +177,13 @@ export const TRIAL_ADVANCEMENT_THRESHOLDS: Readonly<
     label: "挑战模式 · 专家难度通过 80 题",
     shortLabel: "专家难度 80 题",
   },
+  5: {
+    difficulty: "expert",
+    difficultyLabel: "专家",
+    target: 110,
+    label: "挑战模式 · 专家难度通过 110 题",
+    shortLabel: "专家难度 110 题",
+  },
 };
 
 export const TRIAL_TICKET_COSTS: Readonly<
@@ -171,6 +193,7 @@ export const TRIAL_TICKET_COSTS: Readonly<
   2: 80,
   3: 100,
   4: 120,
+  5: 140,
 };
 
 export interface TrialChallengeBestScores {
@@ -213,17 +236,19 @@ export function trialAdvancementAccess({
   completed,
   scores,
   debugUnlocked,
+  availableMax = TRIAL_ADVANCEMENT_AVAILABLE_MAX,
 }: {
   level: number;
   persistedMaxUnlocked: number;
   completed: boolean;
   scores: TrialChallengeBestScores;
   debugUnlocked: boolean;
+  availableMax?: number;
 }): TrialAdvancementAccess {
   const normalizedLevel = Number.isFinite(level)
     ? Math.min(TRIAL_ADVANCEMENT_MAX, Math.max(0, Math.round(level)))
     : 0;
-  if (normalizedLevel > TRIAL_ADVANCEMENT_AVAILABLE_MAX) {
+  if (normalizedLevel > availableMax) {
     return {
       level: normalizedLevel,
       modeEntryUnlocked: trialModeEntryUnlocked(scores, debugUnlocked),

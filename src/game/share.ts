@@ -37,6 +37,7 @@ export interface TrialShareOptions {
   reachedStage: number;
   stageName: string;
   ruleName: string;
+  kalpaNames?: readonly string[];
   history: TrialShareHistoryItem[];
 }
 
@@ -181,16 +182,22 @@ export function buildTrialShareText({
   reachedStage,
   stageName,
   ruleName,
+  kalpaNames,
   history,
 }: TrialShareOptions): string {
   const symbols = trialShareHistory(
     history,
     reachedStage,
   ).map(trialQuestionEmoji);
+  const kalpaLine =
+    kalpaNames && kalpaNames.length > 0
+      ? `🌑 劫灰${kalpaNames.map((name) => `「${name}」`).join("、")}`
+      : null;
   return [
     `◈ ZIGSAW - 试炼 - 进阶 ${advancement}`,
     `${trialResultEmoji(title)} ${title}`,
     `${trialCompletionEmoji(reachedStage)} ${correctCount} 题﹫${stageName}「${ruleName}」`,
+    ...(kalpaLine ? [kalpaLine] : []),
     symbols.join(""),
     "",
     SHARE_URL,

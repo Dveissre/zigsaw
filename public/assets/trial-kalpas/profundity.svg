@@ -1,0 +1,31 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="profundite-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <!-- 水下庞大的非对称多面沉渊冰山（左宽右峭，顺应菱形下角深潜！） -->
+    <path id="profundite-hull" d="M 41 72 L 116 72 L 109 92 L 96 109 L 82 131 L 69 116 L 56 104 L 47 89 Z"></path>
+    <!-- 水面之上的小冰尖（左亮棱阴刻，右暗面实黑，方向光照统一！） -->
+    <mask id="profundite-tip-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <path d="M 75 41 L 66 64 L 76 64 L 78 52 Z" fill="black"></path>
+    </mask>
+    <!-- 深海渊底（y >= 70 涂满漆黑，内部镂出水下巨大冰山！） -->
+    <mask id="profundite-sea-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#profundite-hull" fill="black"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#profundite-clip)" fill="currentColor">
+    <!-- 水面之上：仅露一角的小冰峰（左亮右暗，方向光清晰！） -->
+    <path d="M 59 66 L 75 39 L 85 50 L 90 46 L 101 66 Z" mask="url(#profundite-tip-mask)"></path>
+    <!-- 水面横细基准线（强化水平海面与深渊分界） -->
+    <rect x="20" y="69.5" width="120" height="2.5"></rect>
+    <!-- 水面线下的漆黑深渊，反白镂出庞大沉渊冰山 -->
+    <rect x="0" y="70" width="160" height="90" mask="url(#profundite-sea-mask)"></rect>
+    <!-- 水下冰山：左侧净白受光面仅留一道斜折棱线，右侧整块陡峭几何暗面直沉渊底！（彻底杜绝动物脸错觉） -->
+    <path d="M 77 72 L 103 72 L 97 89 L 86 106 L 82 126 L 75 101 L 82 86 Z"></path>
+    <path d="M 57 72 L 62 72 L 69 91 L 65 95 L 55 83 Z"></path>
+  </g>
+</svg>

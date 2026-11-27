@@ -76,7 +76,7 @@ describe("trial rule helpers", () => {
     const sorted = sortTrialRulesByStars(
       Object.values(rules.rules),
     );
-    expect(sorted).toHaveLength(32);
+    expect(sorted).toHaveLength(34);
     expect(
       sorted.every(
         (item, index) =>
@@ -105,5 +105,23 @@ describe("trial rule helpers", () => {
       ),
     ).toBe(true);
     expect(rules.rules[ids[5]].stars).toBe(2);
+  });
+
+  it("gates previewOnly rules such as apophasis and zoetrope behind testPreview", () => {
+    const prodRuns = Array.from({ length: 120 }, (_, seed) =>
+      chooseTrialStageRuleIds(rules, seededRandom(seed + 1)),
+    );
+    expect(prodRuns.flat()).not.toContain("apophasis");
+    expect(prodRuns.flat()).not.toContain("zoetrope");
+
+    const previewRuns = Array.from({ length: 120 }, (_, seed) =>
+      chooseTrialStageRuleIds(rules, seededRandom(seed + 1), {
+        testPreview: true,
+      }),
+    );
+    expect(previewRuns.map((ids) => ids[6])).toContain("apophasis");
+    expect(
+      previewRuns.flatMap((ids) => [ids[3], ids[4], ids[5]]),
+    ).toContain("zoetrope");
   });
 });

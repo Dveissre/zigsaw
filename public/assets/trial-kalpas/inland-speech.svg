@@ -1,0 +1,33 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="inland-mouth-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <!-- 思源宋体 CN Bold「口」字实心轮廓（字号 60px，锚点 80,79） -->
+    <path id="inland-mouth-char" d="M92.51 93.85H64.07V60.55H92.51ZM64.07 100.87V95.53H92.51V102.37H93.59C96.35 102.37 100.01 100.81 100.13 100.21V62.35C101.75 61.99 102.83 61.33 103.43 60.61L95.51 54.37L91.73 58.81H64.67L56.57 55.51V103.63H57.77C61.01 103.63 64.07 101.83 64.07 100.87Z"></path>
+    <mask id="inland-mouth-wave-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <rect x="57" y="55" width="46" height="48" rx="4" fill="black"></rect>
+      <use href="#inland-mouth-char" fill="black" stroke="black" stroke-width="10.2" stroke-linejoin="round"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#inland-mouth-clip)" fill="currentColor">
+    <g mask="url(#inland-mouth-wave-mask)">
+      <rect x="26.5" y="73.5" width="5" height="12" rx="2.5"></rect>
+      <rect x="35" y="66.5" width="5" height="30" rx="2.5"></rect>
+      <rect x="43.5" y="67.5" width="5" height="20" rx="2.5"></rect>
+      <rect x="52" y="53.5" width="5" height="58" rx="2.5"></rect>
+      <rect x="60.5" y="39.5" width="5" height="72" rx="2.5"></rect>
+      <rect x="69" y="31.5" width="5" height="98" rx="2.5"></rect>
+      <rect x="77.5" y="36.5" width="5" height="80" rx="2.5"></rect>
+      <rect x="86" y="31.5" width="5" height="100" rx="2.5"></rect>
+      <rect x="94.5" y="50.5" width="5" height="66" rx="2.5"></rect>
+      <rect x="103" y="51.5" width="5" height="52" rx="2.5"></rect>
+      <rect x="111.5" y="68.5" width="5" height="24" rx="2.5"></rect>
+      <rect x="120" y="60.5" width="5" height="34" rx="2.5"></rect>
+      <rect x="128.5" y="73" width="5" height="13" rx="2.5"></rect>
+    </g>
+    <use href="#inland-mouth-char"></use>
+  </g>
+</svg>

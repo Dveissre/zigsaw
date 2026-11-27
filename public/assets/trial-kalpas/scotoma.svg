@@ -1,0 +1,35 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="scotoma-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <path id="scotoma-eye-sil" d="M 37 80 Q 80 40 123 80 Q 80 120 37 80 Z"></path>
+    <path id="scotoma-star" d="M 97.59 39.32 L 97.86 61.58 L 111.74 51.19 L 101.6 65.98 L 124.52 59.26 L 104.93 70.75 L 117.62 76.34 L 102.14 76.07 L 115.06 89.24 L 99.15 81.12 L 98.79 92.19 L 92.82 82.5 L 84.66 97.68 L 86.24 81.3 L 78.44 82.58 L 83.85 75.51 L 69.13 74.51 L 82.2 69.9 L 76.22 63.08 L 86.05 64.81 L 82.92 51.33 L 91.31 61.33 Z"></path>
+    <mask id="scotoma-eye-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <path d="M 47 80 Q 80 51 113 80 Q 80 109 47 80 Z" fill="black"></path>
+      <use href="#scotoma-star" fill="black" stroke="black" stroke-width="7.2" stroke-linejoin="round"></use>
+      <!-- 用星芒尖端包络清除夹在星谷里的极微细眼睑残片，不伤外露眼睑轮廓 -->
+      <path d="M 97.59 39.32 L 111.74 51.19 L 124.52 59.26 L 117.62 76.34 L 115.06 89.24 L 98.79 92.19 L 92.82 82.5 L 82.92 51.33 Z" fill="black"></path>
+    </mask>
+    <mask id="scotoma-iris-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <circle cx="80" cy="80" r="10.5" fill="black"></circle>
+      <use href="#scotoma-star" fill="black" stroke="black" stroke-width="7.2" stroke-linejoin="round"></use>
+      <!-- 用星芒右侧/上下尖端包络清除被截断在星谷内的微小虹膜孤岛（绝不使用直角方框裁切圆弧！） -->
+      <path d="M 82.92 51.33 L 97.59 39.32 L 117.62 76.34 L 98.79 92.19 L 84.66 97.68 L 83.85 75.51 L 76.22 63.08 Z" fill="black"></path>
+    </mask>
+    <mask id="scotoma-bg-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#scotoma-eye-sil" fill="black" stroke="black" stroke-width="9.5" stroke-linejoin="round"></use>
+      <use href="#scotoma-star" fill="black" stroke="black" stroke-width="8.4" stroke-linejoin="round"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#scotoma-clip)">
+    <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z" fill="currentColor" mask="url(#scotoma-bg-mask)"></path>
+    <use href="#scotoma-eye-sil" fill="currentColor" mask="url(#scotoma-eye-mask)"></use>
+    <circle cx="80" cy="80" r="18" fill="currentColor" mask="url(#scotoma-iris-mask)"></circle>
+    <use href="#scotoma-star" fill="currentColor"></use>
+  </g>
+</svg>

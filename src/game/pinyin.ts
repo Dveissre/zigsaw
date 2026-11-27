@@ -9,22 +9,27 @@ export interface PinyinData {
   chars: Record<string, PinyinReading[]>;
 }
 
-let pinyinDataPromise: Promise<PinyinData> | null = null;
-let pinyinBaseUrl = "";
+const pinyinDataPromises = new Map<
+  string,
+  Promise<PinyinData>
+>();
 
-export function loadPinyinData(baseUrl: string): Promise<PinyinData> {
-  if (pinyinDataPromise && pinyinBaseUrl === baseUrl) {
-    return pinyinDataPromise;
+export function loadPinyinData(
+  baseUrl: string,
+  options: { includeLevel3?: boolean } = {},
+): Promise<PinyinData> {
+  const path = options.includeLevel3
+    ? "data/hanzi_pinyin_tongyong.json"
+    : "data/hanzi_pinyin12.json";
+  const cacheKey = `${baseUrl}|${path}`;
+  const cached = pinyinDataPromises.get(cacheKey);
+  if (cached) {
+    return cached;
   }
-  pinyinBaseUrl = baseUrl;
-  pinyinDataPromise = fetch(
-    new URL("data/hanzi_pinyin12.json", baseUrl),
-  )
+  const promise = fetch(new URL(path, baseUrl))
     .then(async (response) => {
       if (!response.ok) {
-        throw new Error(
-          `data/hanzi_pinyin12.json: HTTP ${response.status}`,
-        );
+        throw new Error(`${path}: HTTP ${response.status}`);
       }
       const data = (await response.json()) as PinyinData;
       if (
@@ -32,17 +37,16 @@ export function loadPinyinData(baseUrl: string): Promise<PinyinData> {
         typeof data.chars !== "object" ||
         data.chars === null
       ) {
-        throw new Error(
-          "data/hanzi_pinyin12.json: invalid document",
-        );
+        throw new Error(`${path}: invalid document`);
       }
       return data;
     })
     .catch((error: unknown) => {
-      pinyinDataPromise = null;
+      pinyinDataPromises.delete(cacheKey);
       throw error;
     });
-  return pinyinDataPromise;
+  pinyinDataPromises.set(cacheKey, promise);
+  return promise;
 }
 
 export function normalizePinyinInput(value: string): string {

@@ -1,0 +1,31 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="inland-water-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <!-- 思源宋体 CN Bold「水」字实心轮廓（字号 60px，锚点 80,79） -->
+    <path id="inland-water-char" d="M99.02 61.06C96.98 65.02 92.96 71.26 89.18 76.06C86.72 71.56 84.8 66.16 83.66 59.62V53.5C85.22 53.26 85.64 52.72 85.76 51.88L76.46 50.92V97.96C76.46 98.8 76.1 99.16 75.02 99.16C73.52 99.16 66.14 98.68 66.14 98.68V99.52C69.56 100.06 71.06 100.84 72.2 101.98C73.28 103.12 73.7 104.74 73.94 107.08C82.52 106.36 83.66 103.54 83.66 98.5V63.94C86.6 83.56 92.72 93.4 102.2 101.2C103.22 97.9 105.44 95.44 108.38 94.9L108.62 94.24C101.84 90.88 95 85.9 90.02 77.5C95.6 74.32 101.24 70.18 104.9 67.06C106.34 67.24 106.94 66.94 107.3 66.34ZM52.76 68.5 53.3 70.24H66.74C64.82 81.58 60.14 93.28 51.38 100.78L51.92 101.44C65.12 94.6 71.18 83.02 74 71.2C75.38 71.08 75.92 70.9 76.34 70.3L69.98 64.78L66.38 68.5Z"></path>
+    <path id="inland-water-fore" d="M 16 95 C 29 88, 44 88, 55 96 C 63 102, 69 113, 82 116 C 98 120, 114 114, 129 102 L 138 148 L 16 148 Z"></path>
+    <mask id="inland-water-main-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <path d="M 64 117 C 87 123, 113 116, 135 95 C 115 110, 89 116, 65 111 Z" fill="black"></path>
+      <use href="#inland-water-fore" fill="black" stroke="black" stroke-width="4.4" stroke-linejoin="round"></use>
+      <use href="#inland-water-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-water-fore-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <path d="M 22 99 C 32 93, 44 93, 53 100 C 58 104, 61 110, 58 113 C 54 115, 49 110, 44 107 C 38 104, 30 103, 22 104 Z" fill="black"></path>
+      <use href="#inland-water-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#inland-water-clip)" fill="currentColor">
+    <!-- 浪尖白沫边界上方、菱形顶框之下的实黑暗空三角：纯负空间凸显白浪尖形态！ -->
+    <path d="M 42 58 C 52 47, 62 37, 72 31 C 80 27, 89 29, 98 37 C 104 42, 108 47, 114 54 L 114 14 L 42 14 Z"></path>
+    <path d="M 20 90 C 28 80, 38 77, 46 79 C 41 72, 42 62, 51 59 C 53 58, 55 58, 56 59 C 52 52, 56 43, 66 42 C 69 42, 71 43, 73 44 C 73 36, 83 33, 94 37 C 104 41, 109 50, 106 59 C 104 65, 97 67, 92 63 C 98 60, 101 53, 97 47 C 92 41, 82 40, 74 47 C 61 56, 54 74, 62 92 C 72 110, 100 113, 125 96 C 132 91, 138 86, 143 80 L 146 146 L 14 146 Z" mask="url(#inland-water-main-mask)"></path>
+    <use href="#inland-water-fore" mask="url(#inland-water-fore-mask)"></use>
+    <circle cx="111" cy="57" r="2.9"></circle>
+    <circle cx="109" cy="67" r="2.1"></circle>
+    <use href="#inland-water-char"></use>
+  </g>
+</svg>

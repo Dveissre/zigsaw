@@ -2,7 +2,9 @@
 
 ## 状态与来源
 
-- 状态：数据层 v3 已落地；四分法、失与得、拾级、指差确认、三秋树、化约论、预制件、构词法、复沓、通配符、枝指、茁轧、格式塔、短视、盲视、五个奇境变体、五个厄境变体与回声室已接入 `/test/`。
+- 状态：数据层 v3 已落地。
+  - **正式页（`/`）**：已上线 32 条活动制限与进阶 0–4（含无制限、四分法、急板、失与得、拾级、指差确认、三秋树、化约论、预制件、构词法、复沓、通配符、枝指、茁轧、格式塔、短视、盲视、简赅、繁缛、半韵法、失韵法、五个奇境变体、五个厄境变体与回声室）。
+  - **预览页（`/test/`）**：在正式页基础上额外开放 2 条 `previewOnly` 制限（`apophasis` 遮诠 / 3★、`zoetrope` 西洋镜 / 2★），以及进阶 5 与全局**劫灰（Kalpa）**系统；劫灰系统详见独立说明书 [trial-kalpas-plan.md](trial-kalpas-plan.md)。
 - 2026-11-05 补充意见中的 `selcouth` 已实装；
   `fugue` 实装后因双题槽 UI 无法稳定兼顾桌面与手机端而归档；
   `multiexposure` 实装后因生态位与预制件重复、偏重辨形而退役归档。
@@ -20,14 +22,14 @@
 - 2026-11-03 原始意见表是 GB18030/GBK；归档文件保持原样，并另存一份
   UTF-8 BOM 安全副本。2026-11-05 原件本身是 UTF-8 BOM。正式数据、计划与
   报告统一使用 UTF-8。
-- 当前运行时规则包含 `unrestricted`、`tetrarchy`、`presto`、
-  `reschedule`、`inspissation`、`byland-water`、`byland-herb`、
-  `byland-mount`、`byland-people`、`byland-speech`、`outland-water`、
-  `outland-herb`、`outland-mount`、`outland-people`、`outland-speech`、`nuncupation`、
-  `abscission`、`reductionism`、`prefabrication`、`composition`、`assonance`、
-  `dissonance`、`wildcard`、
-  `polydactyly`、`selcouth`、`gestalt`、`repetend`、`minimalism`、`myopia`、
-  `compages`、`aphantasia`、`hallraum`。
+- 当前运行时规则共 **34 条**（32 条正式 + 2 条 `/test/` 预览）：
+  `unrestricted`、`tetrarchy`、`presto`、`reschedule`、`inspissation`、
+  `byland-water`、`byland-herb`、`byland-mount`、`byland-people`、`byland-speech`、
+  `outland-water`、`outland-herb`、`outland-mount`、`outland-people`、`outland-speech`、
+  `nuncupation`、`abscission`、`reductionism`、`prefabrication`、`composition`、
+  `assonance`、`dissonance`、`wildcard`、`polydactyly`、`selcouth`、`gestalt`、
+  `repetend`、`minimalism`、`myopia`、`compages`、`aphantasia`、`hallraum`、
+  `apophasis`（预览）、`zoetrope`（预览）。
 
 ## 规则目录原则
 
@@ -50,43 +52,29 @@
 
 ### 进阶配置
 
-进阶效果逐层累积，运行时由 `src/game/trial-advancement.ts` 解析：
+进阶效果逐层累积，运行时由 `src/game/trial-advancement.ts` 与 `src/game/trial-progress.ts` 解析：
 
-| 进阶 | 每幕道中 | 初始换题 | 换题增长 | 三星时限 | 一、二星时限 |
-| ---: | ---: | ---: | --- | ---: | ---: |
-| 0 | 7 | 3 | 每完成 2 幕 +1 | ×1.3 | ×1 |
-| 1 | 8 | 3 | 每完成 3 幕 +1 | ×1.3 | ×1 |
-| 2 | 8 | 3 | 每完成 3 幕 +1 | ×1 | ×1 |
-| 3 | 8 | 1 | 每完成 3 幕 +1 | ×1 | ×1 |
-| 4 | 8 | 1 | 每完成 3 幕 +1 | ×1 | ×0.85 |
+| 进阶 | 开放环境 | 每幕道中 | 初始换题 | 换题增长 | 三星时限 | 一、二星时限 | 劫灰数 | 挑战门槛 | 试玩券 |
+| ---: | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| 0 | 正式 + 预览 | 7 | 3 | 每完成 2 幕 +1 | ×1.3 | ×1 | 0 | 普通 50 题 | — |
+| 1 | 正式 + 预览 | 8 | 3 | 每完成 3 幕 +1 | ×1.3 | ×1 | 0 | 普通 80 题 | 60 Cris |
+| 2 | 正式 + 预览 | 8 | 3 | 每完成 3 幕 +1 | ×1 | ×1 | 0 | 普通 120 题 | 80 Cris |
+| 3 | 正式 + 预览 | 8 | 1 | 每完成 3 幕 +1 | ×1 | ×1 | 0 | 专家 50 题 | 100 Cris |
+| 4 | 正式 + 预览 | 8 | 1 | 每完成 3 幕 +1 | ×1 | ×0.85 | 0 | 专家 80 题 | 120 Cris |
+| 5 | 仅 `/test/` + Debug | 8 | 1 | 每完成 3 幕 +1 | ×1 | ×0.85 | 1 | 专家 110 题 | 140 Cris |
 
-原计划用于进阶 4 的“答错扣除 3 秒作答时间”已取消并归档至
-[trial-wrong-answer-penalty.md](archive/trial-wrong-answer-penalty.md)。
-进阶 5–7 的新系统（全局“诅咒”机制）已列入下方远期计划，当前优先级降低；配置层暂时保留进阶 4 作为内部回退，但 UI 只显示
-“尚未开放”，不能解锁或游玩。首页仅进阶 0 展示完整基础规则，进阶 1–4 只
-展示相对上一阶的变化。守幕统一占用 `道中题数 + 1` 的槽位。最终时限为
-“30/90 秒 × 规则自身倍率 × 当前进阶的星级时限倍率”，最后统一取整。
-失与得的答对 `+5` 秒和暂停 `-15` 秒保持绝对值，不受进阶倍率影响。
+原计划用于进阶 4 的“答错扣除 3 秒作答时间”已从进阶本身移出（早期归档见
+[trial-wrong-answer-penalty.md](archive/trial-wrong-answer-penalty.md)），现已整合为劫灰「完璧 / Paragon」的机制之一。
+进阶 5 目前已关闭正常进入通道，仅在 `/test/` 预览页开启调试权限后可进入，启用 1 项贯穿整局的**劫灰**；`/` 正式页及 `/test/` 非调试状态开放上限均为进阶 4（5–7 均显示“尚未开放”）。进阶 6–7 预留给后续高阶系统，在正式与预览页均显示“尚未开放”。
+首页仅进阶 0 展示完整基础规则，进阶 1–5 只展示相对上一阶的新增变化（进阶 5 显示“获得 1 项劫灰”）。守幕统一占用 `道中题数 + 1` 的槽位。最终基础时限为
+“30/90 秒 × 规则自身倍率 × 当前进阶的星级时限倍率 × 劫灰随机倍率（如散板）”，取整后再应用劫灰固定扣时（如烧蚀，保底 5 秒）。
+失与得的答对 `+5` 秒和暂停 `-15` 秒保持绝对值，不受进阶倍率影响（但遇劫灰「完璧」时暂停改扣 `30` 秒）。
 
-### 进阶 5–7 与全局诅咒计划（低优先级 / 待定）
+### 进阶 5 与全局劫灰系统
 
-高阶试炼计划引入贯穿整局 7 幕的全局 debuff（暂名“诅咒”，后续可斟酌改为“宿障 / 暗掣 / 余厄 / 墨蚀”等贴合中式意象的定名）。以下方案暂作计划留存，实装前需逐项收口规则互斥与题库边界：
+原“全局诅咒”远期草案已正式定名为**劫灰 / Kalpa**，并已在 `/test/` 预览页完成全部 12 项劫灰（8 个等权名额：「完璧」「烧蚀」「再演」「散板」「栅格」「暗点」「此境五变体」「渊深」）及完整视觉系统的实装。完整人话说明书、12 项劫灰目录与视觉规范请见独立文档：
 
-1. **已提出方案与已知约束**：
-   - **暗点 / Scotoma**（低风险，优先考虑）：每关开局 `[?]` 秒后随机翻黑 1 张卡，并从本局排除 `myopia` / `aphantasia`；需豁免 `wildcard` 与 `inherited` 黑卡，并注意 `gestalt`（仅 2 卡）与 `hallraum` 的可见底线。
-   - **此境 / Inland**（中低风险）：每关有 `[?]`% 概率附着 1 次单个指定干扰部件（5 个变体，各自仅含 1 个高频代表部件如 `氵 / 木 / 土 / 亻 / 口`，不能沿用低频成员以免无法成字）；不能全局禁选该部件作答案，只对普通组件卡生效，并避开同家族 `outland`。
-   - **栅格 / Rasteriser**（中风险）：每关 1 张非特殊卡被低分辨率栅格化/马赛克化；需 Canvas 离屏降采样渲染并剥离文本 DOM，实装前需对近似及高笔画部件做清晰度标定。
-   - **增稠 / Inspissant**（中风险，注意避开“拾级” `inspissation`）：偏好多部件字；需调整最小长度下限或权重倍率，并在本局排除 `minimalism` 等完全冲突的规则。
-   - **积叶 / Marcescence**（高风险）：繁简异形字改提供陆标繁体拆法并提交简体；因 `tongyong12_trad.json` 只覆盖一二级且词语/搜索类规则依赖简体卡数与跨字复沓，需明确豁免词语三规则、结构搜索类规则及 `abscission`。
-   - **渊深 / Profundite**（高风险）：题库扩展至一二三级字（`char_sym.json` 现有 1,605 个可玩三级字，但 `hanzi_pinyin12.json`、`tongyong12_trad.json`、构词/半韵/失韵与格式塔分析池均限定一二级）；实装需先补齐下游数据或限制生效规则，并控制三级字占比与手机端输入门槛。
-2. **补充候选机制**：
-   - **残墨 / Fading**：开局 2 秒清晰，随后部件渐隐至低透明度但仍可辨识（纯 CSS，零规则冲突）。
-   - **颠倒 / Inversion**：每关随机 1–2 张非特殊卡旋转 180° 或镜像翻转（纯 CSS `transform`，零规则冲突）。
-   - **余震 / Aftershock**：上一题耗时过半、答错或暂停后，下一题初始限时扣减固定秒数（“失与得”例外）。
-   - **雾霭 / Blur**：周期性轻度高斯模糊（纯 CSS，避免低分辨率马赛克彻底不可读）。
-   - **幻视 / Mirage**：额外混入 1 张数秒后碎裂消失的幽灵干扰卡（复用唯一答案检查）。
-   - **游移 / Drift**：每隔数秒或答错后重新洗牌未消耗卡片（`dissonance` 保持分组颜色）。
-   - **盲表 / Blindfold**：隐藏倒计时进度预警或 BOSS 进度数字，只保留极简边框。
+- **[trial-kalpas-plan.md](trial-kalpas-plan.md)**
 
 ### Cris 奖励
 
@@ -99,8 +87,8 @@ Cris 只在进入结算页时一次性发放，不按单题即时入账：
   × 完美通关加成
 ```
 
-完整通关基准为进阶 0–4 的 `100 / 150 / 180 / 220 / 280`。普通通关
-（包括使用换题后的“雾径得津”）取 100%；“知我梦中”额外乘 1.2。
+完整通关基准为进阶 0–5 的 `100 / 150 / 180 / 220 / 280 / 350`。普通通关
+（包括使用换题后的“雾径得津”）取 100%；“知我梦中”额外乘 1.2（如进阶 5 完美通关为 `420`）。
 
 未完整通关时按已完整通过的上一个守幕计进度：
 
@@ -118,14 +106,15 @@ Cris 只在进入结算页时一次性发放，不按单题即时入账：
 TrialRuleDefinition
 - id
 - name / english
+- previewOnly?: true
 - description.public / description.debug / description.internal
 - stars
 - icon
 - allowSkip?: false
 - family?: { id, weight, variantWeight }
 - timing: { normalSeconds, bossSeconds, normalMultiplier, bossMultiplier,
-  sharedBudgetSeconds?, correctBonusSeconds? }
-- selection: { normal: { partLengths, partWeights?, partWeighting?,
+  sharedBudgetSeconds?, correctBonusSeconds?, pausePenaltySeconds? }
+- selection: { levels?, normal: { partLengths, partWeights?, partWeighting?,
   partLengthProgression? }, excludedComponents?,
   boss: { answerCount, partLengths, totalParts } }
 - policy.prompt.normal / policy.prompt.boss
@@ -138,10 +127,9 @@ TrialRulesData
 - rules: Record<id, TrialRuleDefinition>
 ```
 
-`policy.cards.*` 目前支持 `display: "obscured"`、`obscureAfterMs` 和
-`obscureCount`（正整数或 `"all"`）。计时使用累计有效答题时间，暂停不推进。
+`policy.cards.*` 目前支持 `display: "obscured"`（配 `obscureAfterMs` + `obscureCount` 或周期交替遮挡 `obscureAlternatingIntervalMs`）、`display: "apophasis"`、`display: "prefabricated"` 等。计时使用累计有效答题时间，暂停不推进。
 还支持 `decoyCount` 与 `decoyComponents`：在不参与判题的卡片槽中加入指定
-类别的干扰卡；BOSS 判题允许 `mustIgnore` 卡剩余。
+类别的干扰卡；BOSS 判题允许 `mustIgnore` 卡剩余。`previewOnly: true` 标记仅在 `/test/` 预览页进入随机池与调试选择器的规则。
 
 ### 展示卡
 
@@ -288,6 +276,13 @@ answerDetails[]
 | `assonance` | 半韵法 | 3 | 已实现：隐藏复沓标识的词组题 |
 | `dissonance` | 失韵法 | 3 | 已实现：移除复沓卡，按来源字着色 |
 
+### 批次 8：`/test/` 预览新规则
+
+| ID | 显示名 | 星级 | 主要内容 |
+| --- | --- | ---: | --- |
+| `apophasis` | 遮诠 | 3 | 已实现（`previewOnly`）：被减汉字 + 负数减数卡，相减后与其余卡组字 |
+| `zoetrope` | 西洋镜 | 2 | 已实现（`previewOnly`）：全部卡片分为两批，每 1.5 秒交替翻黑 |
+
 ### 退役规则
 
 退役规则统一保存在 [archive/trial-rules/](archive/trial-rules/README.md)。
@@ -300,13 +295,15 @@ answerDetails[]
 
 ### 奇境与厄境英文名
 
+显示英文名已统一为 `Byland: ...` / `Outland: ...` 格式（与劫灰此境家族 `Inland: ...` 对齐）：
+
 | 类别 | 奇境 Byland | 厄境 Outland |
 | --- | --- | --- |
-| 水 | Eagre | Pelagus |
-| 草木 | Verdure | Boscage |
-| 山石 | Cairn | Massif |
-| 人 | Oost | Middangeard |
-| 声音 | Whobub | Babel |
+| 水 | Byland: Eagre | Outland: Pelagus |
+| 草木 | Byland: Verdure | Outland: Boscage |
+| 山石 | Byland: Cairn | Outland: Massif |
+| 人 | Byland: Oost | Outland: Middangeard |
+| 声音 | Byland: Whobub | Outland: Babel |
 
 奇境与厄境英文名均已写入运行时规则。
 
@@ -359,11 +356,10 @@ answerDetails[]
 - 暂停固定扣 15 秒，最低扣到 0；不再使用测试环境的剩余时间减半。
 - 表现：答对后倒计时圆环从当前进度向较长的剩余时间恢复，而不是瞬间跳值。
 
-### 枝指（暂命名） / Polydactyly / 3 星
+### 枝指 / Polydactyly / 3 星
 
 - 状态：已实现；可通过阶段页调试制限选择器进入。
-- 公开说明：道中关卡多出 1 张常用干扰卡，守幕关卡多出 2 张；这些卡不应参与
-  答案。
+- 公开说明：题目中会出现无需使用的干扰卡。道中关卡各加入一张，守幕关卡加入两张。
 - 干扰卡必须来自 N 稀有度常用部件，并标记为 `mustIgnore`。
 - 原答案拆法为 `A+B+C`、干扰卡为 `D` 时，只禁止 `A+B+D`、`A+C+D`、
   `B+C+D` 形成任何合法答案；`A+D`、`B+D`、`C+D`、`D` 等较小组合不受
@@ -749,8 +745,8 @@ answerDetails[]
 
 ### 厄境家族 / Outland / 2 星
 
-状态：五个变体均已实现；英文名分别为 Pelagus、Boscage、Massif、
-Middangeard、Babel。
+状态：五个变体均已实现；显示英文名统一为 Outland: Pelagus、Outland: Boscage、
+Outland: Massif、Outland: Middangeard、Outland: Babel。
 
 五个变体与奇境使用相同五类部件。干扰部件附着到题目至少一个部件上，形成
 新的复合提示字形；同一基础部件可以有多个附着方式，也可同时附着多个部件。
@@ -772,30 +768,44 @@ Middangeard、Babel。
 - 判题仍使用原答案部件与原拆法；复合字形只改变展示，不代表答案变成结果字。
 - BOSS 的单个答案可按剩余卡片的任意合法子集判定，包括只有 1 张卡的情况；
   只要组成的是当前卡片支持的汉字即可，不要求等于预生成的预期答案。
-- 复合卡沿用普通部件卡样式，不额外着色或添加角标；DOM 不暴露原始部件名。
+- 复合卡沿用普通部件卡样式，不额外着色或添加角标；复合结果字本身不得是一个部件（排除如 `果 / 里 / 束 / 肉` 等自身即为部件的字）；DOM 作答期间不暴露原始部件名，正解后卡面以 `340ms` 模糊交叉过渡还原为原本部件。
 - 当前答案及题面拆法必须完全排除当前厄境类别的全部成员。
 - 五类候选池已确认满足可生成性：共有 1754 条基础部件 + 干扰类别的复合
   方式。当前运行时按真实拆法动态建立索引，并已在五类测试页完成基础渲染检查。
+
+### 遮诠 / Apophasis / 3 星（`/test/` 预览）
+
+- 状态：已实现（`previewOnly: true`），当前仅在 `/test/` 预览页进入随机池与调试选择器。
+- 公开说明：题目会出现一张被减汉字与一张减数卡片。将两者相减，并与其他部件卡片组成答案。
+- 道中生成：答案至少 3 部件（3–9 部件按 `30:45:17:6:1.5:0.4:0.1` 加权），把答案拆法 $S$ 分为 $S' + C$（$|S'| \ge 2$）；从通规一至三级可渲染汉字中寻找被减字 $D = S' + E$，满足减数 $|E| = 1$、$E \notin S'$ 且 $E \notin C$，且 $S'$ 不能同时为 $S$ 与 $D$ 的完全相同连续子序列。题面显示被减字 $D$、负数减数卡 $-E$（朱红视觉）与剩余部件卡 $C$；同幕内被减字 $D$ 去重。
+- 守幕生成：选两个 2–6 部件答案（原始合计 6–10 部件），跨两个答案选取两组互不重叠的 $S'$，各自替换为一对被减字 $D$ 与负数减数卡 $-E$。两组减数 $-E$ 允许相同，并绑定各自对应的 $D$；当对应的 $D$ 的内部部件全部被答案消费后，绑定的负数卡 $-E$ 同步淡出。
+- 判题：按每个 $D$ 内部隐藏的原始部件 $S'$ 参与答案兼容层判题；$-E$ 本身仅作减法提示卡，随对应 $D$ 消费完成而退出。
+
+### 西洋镜 / Zoetrope / 2 星（`/test/` 预览）
+
+- 状态：已实现（`previewOnly: true`），当前仅在 `/test/` 预览页进入随机池与调试选择器。
+- 公开说明：所有卡片分为两批交替翻黑。
+- 题池与时限：复用默认 2–10 部件题池（守幕两字合计 6–8 部件），道中 30 秒、守幕 90 秒（叠加进阶一二星倍率）。
+- 遮挡机制：开局将题面全部卡片随机均分为大小差不超过 1 的两批（奇数张时随机取 $\lfloor N/2 \rfloor$ 或 $\lceil N/2 \rceil$），进入关卡时首批直接为已翻黑状态（无开场延迟）；之后每累计有效答题 1.5 秒，同时解除当前批遮挡并翻黑另一批，形成每次仅见一半的交替闪烁效果。
+- 暂停与守幕边界：暂停冻结累计计时，恢复后保持原批次状态；答对、换题或超时揭晓时全部展开。守幕保持初始两批划分，已消耗淡出的卡片不再参与黑幕翻盖。
 
 ## 已知缺陷与待决问题
 
 ### 仍待决
 
-- 进阶 5–7 的额外系统尚未设计。当前配置层暂时沿用进阶 4 作为内部回退，
-  但 UI 必须继续显示“尚未开放”，不可解锁或游玩。
-- 试炼模式已迁入正式根页面 `/`，`/test/` 与 `/test.html` 重定向回主页。
-- 当前 32 条运行时规则没有记录在案、会阻塞试炼生成或判题的已知缺陷。
+- 进阶 5 与全部 12 项劫灰系统目前仅开放于 `/test/` 预览页的调试通道（已关闭正常进入），2 条预览制限（`apophasis`、`zoetrope`）仅开放于 `/test/` 预览页，待完整验收后再迁入 `/` 正式页。
+- 进阶 6–7 的高阶机制尚未设计；当前配置层沿用进阶 5 作为内部回退，但在正式页与预览页 UI 均保持“尚未开放”。
+- 劫灰系统完整说明与测试验收口径见 [trial-kalpas-plan.md](trial-kalpas-plan.md)。
+- 当前 34 条运行时规则没有记录在案、会阻塞试炼生成或判题的已知缺陷。
   新发现问题应进入 `docs/handoff/bugfix.md` 或对应 feature 文档，不再把
   已关闭的早期问题留在这里。
 
 ### 已关闭：时间与隐藏状态
 
-- 短视、盲视的遮挡目标在出题时确定；暂停冻结累计答题时间，恢复后不还原
-  已翻黑卡。翻黑卡不可读取或操作，但仍参与答案消费与判题。
+- 短视、盲视、西洋镜的遮挡状态均基于累计有效答题时间；暂停冻结计时，恢复后短视/盲视不还原已翻黑卡，西洋镜按原批次继续交替。翻黑卡不可读取或操作，但仍参与答案消费与判题。
 - 拾级的部件数路径不再是固定八题：路径长度随进阶变化的道中题数生成，
   最后一题使用 7 或 8 部件，守幕仍为总计 10 张卡。
-- 进阶 4 的新时限规则也已并入统一计时链：一、二星作答时间乘以 `0.85`，
-  答错扣 3 秒；扣至 0 直接失败并揭晓答案。
+- 进阶 4 的新时限规则已并入统一计时链：一、二星作答时间乘以 `0.85`（原草案的“答错扣 3 秒”已取消，后移入劫灰「完璧 / Paragon」）。
 
 ### 已关闭：唯一答案、兼容层与干扰卡
 

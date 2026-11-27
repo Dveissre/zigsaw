@@ -1133,29 +1133,29 @@ describe("trial session", () => {
     expect(parsed.rules.inspissation.icon).toBe(
       "anabasis.svg",
     );
-    expect(parsed.rules["byland-water"].english).toBe("Eagre");
-    expect(parsed.rules["byland-herb"].english).toBe("Verdure");
-    expect(parsed.rules["byland-mount"].english).toBe("Cairn");
+    expect(parsed.rules["byland-water"].english).toBe("Byland: Eagre");
+    expect(parsed.rules["byland-herb"].english).toBe("Byland: Verdure");
+    expect(parsed.rules["byland-mount"].english).toBe("Byland: Cairn");
     expect(parsed.rules["byland-people"].english).toBe(
-      "Oost",
+      "Byland: Oost",
     );
     expect(parsed.rules["byland-speech"].english).toBe(
-      "Whobub",
+      "Byland: Whobub",
     );
     expect(parsed.rules["outland-water"].english).toBe(
-      "Pelagus",
+      "Outland: Pelagus",
     );
     expect(parsed.rules["outland-herb"].english).toBe(
-      "Boscage",
+      "Outland: Boscage",
     );
     expect(parsed.rules["outland-mount"].english).toBe(
-      "Massif",
+      "Outland: Massif",
     );
     expect(parsed.rules["outland-people"].english).toBe(
-      "Middangeard",
+      "Outland: Middangeard",
     );
     expect(parsed.rules["outland-speech"].english).toBe(
-      "Babel",
+      "Outland: Babel",
     );
     expect(parsed.rules["outland-mount"].icon).toBe(
       "outland-mount.svg",
@@ -1390,13 +1390,14 @@ describe("trial session", () => {
     expect(trialAdvancementConfig(5)).toEqual({
       ...trialAdvancementConfig(4),
       level: 5,
+      kalpaCount: 1,
     });
     expect(trialAdvancementConfig(6)).toEqual({
-      ...trialAdvancementConfig(4),
+      ...trialAdvancementConfig(5),
       level: 6,
     });
     expect(trialAdvancementConfig(7)).toEqual({
-      ...trialAdvancementConfig(4),
+      ...trialAdvancementConfig(5),
       level: 7,
     });
     expect(
@@ -6602,5 +6603,573 @@ describe("trial session", () => {
     trial.setDraft("乙");
     trial.submit();
     expect(trial.state.feedback).toBe("correct");
+  });
+
+  it("forbids contiguous answer subsequences for prefabrication only on /test preview", () => {
+    const gameData = new GameData(
+      {
+        symbols: {
+          "1": "一",
+          "2": "丨",
+          "3": "丶",
+          "4": "丿",
+          "5": "乙",
+          "6": "了",
+        },
+        chars: {
+          甲: [[1, 2, 3, 4]],
+          仅连续: [[5, 6, 3]],
+          连续乙: [[1, 2]],
+          逆序丙: [[2, 1]],
+          间隔丁: [[1, 4]],
+          仅前连续: [[5, 6]],
+        },
+      },
+      {
+        levels: {
+          一级: ["甲", "仅连续"],
+          二级: [],
+          三级: ["连续乙", "逆序丙", "间隔丁", "仅前连续"],
+        },
+      },
+    );
+
+    const previewTrial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(70),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { testPreview: true },
+    );
+    previewTrial.setRuleOverride("prefabrication");
+
+    const previewInternal = previewTrial as unknown as {
+      availableChoices: (
+        length: number,
+        excluded: Set<string>,
+      ) => Array<{ char: string }>;
+      prefabricationOptionsForComponents: (
+        components: readonly number[],
+        excludedChars?: Set<string>,
+        excludedHints?: Set<string>,
+        avoidExistingWayFor?: string,
+        avoidContiguousInWays?: readonly (readonly number[])[],
+      ) => Array<{ indices: [number, number]; glyph: string }>;
+    };
+
+    expect(
+      previewInternal.availableChoices(3, new Set()),
+    ).toEqual([]);
+    expect(
+      previewInternal
+        .prefabricationOptionsForComponents(
+          [1, 2, 3, 4],
+          new Set(["甲"]),
+          new Set(),
+          "甲",
+          [[1, 2, 3, 4]],
+        )
+        .map((option) => option.glyph),
+    ).toEqual(["逆序丙", "间隔丁"]);
+
+    const prodTrial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(70),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+    );
+    prodTrial.setRuleOverride("prefabrication");
+    const prodInternal = prodTrial as unknown as {
+      availableChoices: (
+        length: number,
+        excluded: Set<string>,
+      ) => Array<{ char: string }>;
+    };
+    expect(
+      prodInternal
+        .availableChoices(3, new Set())
+        .map((choice) => choice.char),
+    ).toContain("仅连续");
+  });
+
+  it("checks each boss answer independently for contiguous prefabrication on /test preview", () => {
+    const gameData = new GameData(
+      {
+        symbols: {
+          "1": "一",
+          "2": "丨",
+          "3": "丶",
+          "4": "丿",
+          "5": "乙",
+          "6": "了",
+          "7": "木",
+        },
+        chars: {
+          甲: [[1, 2, 3]],
+          乙: [[4, 5, 6, 7]],
+          连续子串: [[1, 2]],
+          跨字接缝: [[3, 4]],
+          同字间隔: [[5, 7]],
+        },
+      },
+      {
+        levels: {
+          一级: ["甲", "乙"],
+          二级: [],
+          三级: ["连续子串", "跨字接缝", "同字间隔"],
+        },
+      },
+    );
+
+    const previewTrial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(71),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { testPreview: true },
+    );
+    previewTrial.setRuleOverride("prefabrication");
+
+    const groups = (
+      previewTrial as unknown as {
+        pickBossPrefabricationGroups: (
+          ways: number[][],
+          expectedAnswers: string[],
+        ) => Array<{ indices: [number, number]; glyph: string }>;
+      }
+    ).pickBossPrefabricationGroups(
+      [
+        [1, 2, 3],
+        [4, 5, 6, 7],
+      ],
+      ["甲", "乙"],
+    );
+
+    expect(groups.map((group) => group.glyph).sort()).toEqual([
+      "同字间隔",
+      "跨字接缝",
+    ]);
+  });
+
+  it("enforces Apophasis subset and contiguous-subsequence constraints on normal questions", () => {
+    const gameData = new GameData(
+      {
+        symbols: {
+          "1": "一",
+          "2": "丨",
+          "3": "丶",
+          "4": "丿",
+          "5": "乙",
+        },
+        chars: {
+          答: [[1, 2, 3]],
+          四答: [[1, 2, 3, 4]],
+          M连右: [[2, 3, 4]],
+          P连左: [[3, 1, 2]],
+          N隔: [[1, 4, 3]],
+          O隔邻: [[4, 1, 3]],
+          单C同E: [[1, 3, 2]],
+          多C含E: [[1, 3, 2]],
+          SPrime含E: [[1, 3, 3]],
+          另一D: [[1, 3, 4]],
+          有效D5: [[1, 3, 5]],
+          表外D: [[1, 3, 5]],
+        },
+      },
+      {
+        levels: {
+          一级: ["答", "四答"],
+          二级: [],
+          三级: [
+            "M连右",
+            "P连左",
+            "N隔",
+            "O隔邻",
+            "单C同E",
+            "多C含E",
+            "SPrime含E",
+            "另一D",
+            "有效D5",
+          ],
+        },
+      },
+    );
+    const trial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(80),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { testPreview: true },
+    );
+    const options = (
+      trial as unknown as {
+        apophasisOptionsForWay: (
+          way: readonly number[],
+          answerChar: string,
+        ) => Array<{
+          indices: number[];
+          glyph: string;
+          subtrahend: number;
+        }>;
+      }
+    ).apophasisOptionsForWay([1, 2, 3], "答");
+    expect(options.map((item) => item.glyph).sort()).toEqual([
+      "N隔",
+      "O隔邻",
+      "另一D",
+      "有效D5",
+    ]);
+
+    const fourOptions = (
+      trial as unknown as {
+        apophasisOptionsForWay: (
+          way: readonly number[],
+          answerChar: string,
+        ) => Array<{
+          indices: number[];
+          glyph: string;
+          subtrahend: number;
+        }>;
+      }
+    ).apophasisOptionsForWay([1, 2, 3, 4], "四答");
+    expect(fourOptions.map((item) => item.glyph)).not.toContain("SPrime含E");
+    expect(fourOptions.map((item) => item.glyph)).not.toContain("单C同E");
+    expect(fourOptions.map((item) => item.glyph)).not.toContain("多C含E");
+    expect(fourOptions.map((item) => item.glyph)).not.toContain("表外D");
+    expect(fourOptions.map((item) => item.glyph)).toContain("有效D5");
+  });
+
+  it("plays an Apophasis normal stage and boss with cross-answer S' and cascaded -E consumption", () => {
+    const gameData = new GameData(
+      {
+        symbols: {
+          "1": "一",
+          "2": "丨",
+          "3": "丶",
+          "4": "丿",
+          "5": "乙",
+          "6": "了",
+          "7": "木",
+          "8": "口",
+          "9": "日",
+        },
+        chars: {
+          甲: [[1, 2, 3]],
+          乙: [[4, 5, 6]],
+          丙: [[1, 2, 8]],
+          丁: [[1, 2, 9]],
+          戊: [[1, 8, 3]],
+          己: [[1, 9, 3]],
+          庚: [[2, 8, 9]],
+          辛: [[3, 8, 9]],
+          被减一: [[1, 7, 3]],
+          被减二: [[4, 7, 6]],
+          跨字减: [[3, 7, 4]],
+          另一减: [[1, 7, 6]],
+          减丙: [[1, 7, 8]],
+          减丁: [[1, 7, 9]],
+          减戊: [[2, 7, 9]],
+          减辛: [[3, 7, 9]],
+        },
+      },
+      {
+        levels: {
+          一级: ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛"],
+          二级: [],
+          三级: ["被减一", "被减二", "跨字减", "另一减", "减丙", "减丁", "减戊", "减辛"],
+        },
+      },
+    );
+    const trial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(81),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { testPreview: true },
+    );
+    trial.setRuleOverride("apophasis");
+    trial.beginStage();
+    const normalCards = trial.state.current?.displayCards ?? [];
+    expect(
+      normalCards.some(
+        (card) => card.displayMode === "compound" && Boolean(card.displayGlyph),
+      ),
+    ).toBe(true);
+    const normalNeg = normalCards.find(
+      (card) => card.displayMode === "negative",
+    );
+    expect(normalNeg).toBeTruthy();
+    expect(normalNeg?.mustIgnore).toBe(true);
+    expect(normalNeg?.symbolId).toBe(7);
+
+    const groups = (
+      trial as unknown as {
+        pickBossApophasisGroups: (
+          ways: number[][],
+          expectedAnswers: string[],
+        ) => Array<{
+          indices: number[];
+          glyph: string;
+          subtrahend: number;
+        }>;
+      }
+    ).pickBossApophasisGroups(
+      [
+        [1, 2, 3],
+        [4, 5, 6],
+      ],
+      ["甲", "乙"],
+    );
+    expect(groups).toHaveLength(2);
+    expect(new Set(groups.map((g) => g.glyph)).size).toBe(2);
+    expect(
+      new Set(groups.flatMap((g) => g.indices)).size,
+    ).toBe(
+      groups[0].indices.length + groups[1].indices.length,
+    );
+
+    const bossCards = (
+      trial as unknown as {
+        cardsWithApophasis: (
+          components: readonly number[],
+          groups: Array<{
+            indices: number[];
+            glyph: string;
+            subtrahend: number;
+          }>,
+        ) => TrialCard[];
+      }
+    ).cardsWithApophasis([1, 2, 3, 4, 5, 6], [
+      { indices: [0, 2], glyph: "被减一", subtrahend: 7 },
+      { indices: [3, 5], glyph: "被减二", subtrahend: 7 },
+    ]);
+    trial.state.phase = "boss";
+    trial.state.questionInStage = 8;
+    trial.state.boss = {
+      cards: bossCards.map((card) => ({ ...card })),
+      initialCards: bossCards.map((card) => ({ ...card })),
+      expectedAnswers: ["甲", "乙"],
+      expectedDisplayChars: ["甲", "乙"],
+      expectedPinyin: ["", ""],
+      expectedWays: [
+        [1, 2, 3],
+        [4, 5, 6],
+      ],
+      displayWays: [
+        [1, 2, 3],
+        [4, 5, 6],
+      ],
+      expandedComponents: [],
+      pendingAnswers: [],
+      pendingSubmissions: [],
+      pendingAnswer: "",
+      pendingCardIds: [],
+      consumedCardIds: [],
+      submissionCount: 0,
+    };
+    trial.state.timeLimit = 90;
+    trial.state.remaining = 90;
+
+    trial.setDraft("甲");
+    trial.submit();
+    expect(trial.state.feedback).toBe("partial");
+    const firstD = bossCards.find(
+      (card) => card.displayGlyph === "被减一",
+    )!;
+    const firstNeg = bossCards.find(
+      (card) =>
+        card.displayMode === "negative" &&
+        card.linkedCardUid === firstD.uid,
+    )!;
+    const secondNeg = bossCards.find(
+      (card) =>
+        card.displayMode === "negative" &&
+        card.linkedCardUid !== firstD.uid,
+    )!;
+    expect(trial.state.boss.consumedCardIds).toContain(firstD.uid);
+    expect(trial.state.boss.consumedCardIds).toContain(firstNeg.uid);
+    expect(trial.state.boss.consumedCardIds).not.toContain(secondNeg.uid);
+
+    trial.undoBossAnswer();
+    expect(trial.state.boss.consumedCardIds).toEqual([]);
+
+    trial.setDraft("甲");
+    trial.submit();
+    trial.setDraft("乙");
+    trial.submit();
+    expect(trial.state.feedback).toBe("correct");
+  });
+
+  it("can resolve real Apophasis normal and boss stages from public game data", async () => {
+    vi.useFakeTimers();
+    const publicData = createPublicGameData();
+    const trial = new TrialSession(
+      publicData,
+      settings,
+      () => {},
+      seededRandom(82),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { testPreview: true },
+    );
+    trial.setRuleOverride("apophasis");
+    const pool = trial.inspectStagePool();
+    expect(pool.ready).toBe(true);
+    expect(pool.normal.ways).toBeGreaterThan(3000);
+    trial.beginStage();
+    for (let q = 1; q <= trial.state.questionsPerStage; q += 1) {
+      const cards = trial.state.current?.displayCards ?? [];
+      expect(cards.some((card) => card.displayMode === "negative")).toBe(true);
+      expect(cards.some((card) => card.displayMode === "compound")).toBe(true);
+      trial.setDraft(trial.state.current!.char);
+      trial.submit();
+      await vi.advanceTimersByTimeAsync(1200);
+    }
+    expect(trial.state.phase).toBe("boss");
+    const bossInitial = trial.state.boss?.initialCards ?? [];
+    expect(
+      bossInitial.filter((card) => card.displayMode === "negative"),
+    ).toHaveLength(2);
+    expect(
+      bossInitial.filter((card) => card.displayMode === "compound"),
+    ).toHaveLength(2);
+  });
+
+  it("splits Zoetrope cards into two alternating 1.5s batches and excludes consumed boss cards", async () => {
+    vi.useFakeTimers();
+    const publicData = createPublicGameData();
+    const events: TrialSessionEvent[] = [];
+    const trial = new TrialSession(
+      publicData,
+      settings,
+      (_state, event) => events.push(event),
+      seededRandom(90),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { testPreview: true },
+    );
+    trial.setRuleOverride("zoetrope");
+    trial.beginStage();
+
+    const initialCards = trial.state.current?.displayCards ?? [];
+    const batch0 = initialCards.filter((card) => card.obscureBatch === 0);
+    const batch1 = initialCards.filter((card) => card.obscureBatch === 1);
+    expect(Math.abs(batch0.length - batch1.length)).toBeLessThanOrEqual(1);
+    expect(batch0.every((card) => card.obscured)).toBe(true);
+    expect(batch1.every((card) => !card.obscured)).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(events).toContain("obscure");
+    expect(batch0.every((card) => !card.obscured)).toBe(true);
+    expect(batch1.every((card) => card.obscured)).toBe(true);
+
+    trial.togglePause();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(batch0.every((card) => !card.obscured)).toBe(true);
+    expect(batch1.every((card) => card.obscured)).toBe(true);
+
+    trial.togglePause();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(batch0.every((card) => card.obscured)).toBe(true);
+    expect(batch1.every((card) => !card.obscured)).toBe(true);
+
+    for (let q = 1; q <= trial.state.questionsPerStage; q += 1) {
+      trial.setDraft(trial.state.current!.char);
+      trial.submit();
+      await vi.advanceTimersByTimeAsync(1200);
+    }
+    expect(trial.state.phase).toBe("boss");
+    const bossCards = trial.state.boss?.initialCards ?? [];
+    const bossBatch0 = bossCards.filter((card) => card.obscureBatch === 0);
+    const bossBatch1 = bossCards.filter((card) => card.obscureBatch === 1);
+    expect(Math.abs(bossBatch0.length - bossBatch1.length)).toBeLessThanOrEqual(1);
+    expect(bossBatch0.every((card) => card.obscured)).toBe(true);
+    expect(bossBatch1.every((card) => !card.obscured)).toBe(true);
+
+    const firstBossAnswer = trial.state.boss!.expectedAnswers[0];
+    trial.setDraft(firstBossAnswer);
+    trial.submit();
+    const consumedSet = new Set(trial.state.boss!.consumedCardIds);
+    expect(consumedSet.size).toBeGreaterThan(0);
+    for (const card of bossCards) {
+      if (consumedSet.has(card.uid)) {
+        expect(card.obscured).toBe(false);
+      }
+    }
+
+    await vi.advanceTimersByTimeAsync(1600);
+    for (const card of bossCards) {
+      if (consumedSet.has(card.uid)) {
+        expect(card.obscured).toBe(false);
+      } else {
+        expect(card.obscured).toBe(card.obscureBatch === 1);
+      }
+    }
+
+    trial.undoBossAnswer();
+    expect(trial.state.boss!.consumedCardIds).toEqual([]);
+    for (const card of bossCards) {
+      expect(card.obscured).toBe(card.obscureBatch === 1);
+    }
   });
 });

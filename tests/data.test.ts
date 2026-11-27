@@ -176,6 +176,18 @@ describe("static game data", () => {
         ),
       );
     }
+    for (const name of [
+      "hanzi_pinyin_tongyong.json",
+      "tongyong_trad.json",
+    ]) {
+      expect(
+        readFileSync(
+          resolve(process.cwd(), "public/data", name),
+        ),
+      ).toEqual(
+        readFileSync(resolve(process.cwd(), "docs", name)),
+      );
+    }
   });
 
   it("keeps the generated composition pool synchronized with words and decompositions", () => {

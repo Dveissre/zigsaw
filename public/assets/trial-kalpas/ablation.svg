@@ -1,0 +1,31 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="ablation-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <path id="ablation-flame" d="M 99 90 C 114 85 119 71 113 58 C 110 64 106 66 103 62 C 108 50 100 38 89 32 C 92 42 89 49 83 54 C 76 61 76 73 83 82 C 87 87 93 91 99 90 Z"></path>
+    <mask id="ablation-flame-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <path d="M 96 81 C 103 78 105 71 102 64 C 100 68 97 69 95 66 C 98 60 94 53 89 49 C 91 55 88 59 86 63 C 82 67 83 75 89 79 C 92 81 94 82 96 81 Z" fill="black"></path>
+    </mask>
+    <mask id="ablation-ring-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#ablation-flame" fill="black" stroke="black" stroke-width="9.5" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="ablation-bg-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <circle cx="74" cy="86" r="36.8" fill="black"></circle>
+      <use href="#ablation-flame" fill="black" stroke="black" stroke-width="9.5" stroke-linejoin="round"></use>
+      <rect x="94" y="30" width="32" height="32" fill="black"></rect>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#ablation-clip)">
+    <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z" fill="currentColor" mask="url(#ablation-bg-mask)"></path>
+    <g mask="url(#ablation-ring-mask)">
+      <circle cx="74" cy="86" r="28" fill="none" stroke="currentColor" stroke-width="4.2" stroke-dasharray="5.5 5.5"></circle>
+      <path d="M 91.24 108.06 A 28 28 0 1 1 64.42 59.69" fill="none" stroke="currentColor" stroke-width="9.2" stroke-linecap="butt"></path>
+    </g>
+    <use href="#ablation-flame" fill="currentColor" mask="url(#ablation-flame-mask)"></use>
+  </g>
+</svg>

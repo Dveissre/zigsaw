@@ -2,12 +2,25 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#f2f0e9" />
     <meta name="robots" content="noindex" />
-    <meta http-equiv="refresh" content="0; url=../" />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/zigsaw-components-bold.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta name="description" content="ZIGSAW 前瞻测试页" />
     <title>ZIGSAW</title>
   </head>
   <body>
-    <p><a href="../">进入 ZIGSAW</a></p>
-    <script>location.replace("../");</script>
+    <div id="app" data-experimental-play data-preview-test data-app-base=".."></div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

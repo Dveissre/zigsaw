@@ -2,28 +2,27 @@ export interface TraditionalData {
   chars: Record<string, string[]>;
 }
 
-let traditionalDataPromise: Promise<TraditionalData> | null =
-  null;
-let traditionalBaseUrl = "";
+const traditionalDataPromises = new Map<
+  string,
+  Promise<TraditionalData>
+>();
 
 export function loadTraditionalData(
   baseUrl: string,
+  options: { includeLevel3?: boolean } = {},
 ): Promise<TraditionalData> {
-  if (
-    traditionalDataPromise &&
-    traditionalBaseUrl === baseUrl
-  ) {
-    return traditionalDataPromise;
+  const path = options.includeLevel3
+    ? "data/tongyong_trad.json"
+    : "data/tongyong12_trad.json";
+  const cacheKey = `${baseUrl}|${path}`;
+  const cached = traditionalDataPromises.get(cacheKey);
+  if (cached) {
+    return cached;
   }
-  traditionalBaseUrl = baseUrl;
-  traditionalDataPromise = fetch(
-    new URL("data/tongyong12_trad.json", baseUrl),
-  )
+  const promise = fetch(new URL(path, baseUrl))
     .then(async (response) => {
       if (!response.ok) {
-        throw new Error(
-          `data/tongyong12_trad.json: HTTP ${response.status}`,
-        );
+        throw new Error(`${path}: HTTP ${response.status}`);
       }
       const data = (await response.json()) as TraditionalData;
       if (
@@ -31,15 +30,14 @@ export function loadTraditionalData(
         typeof data.chars !== "object" ||
         data.chars === null
       ) {
-        throw new Error(
-          "data/tongyong12_trad.json: invalid document",
-        );
+        throw new Error(`${path}: invalid document`);
       }
       return data;
     })
     .catch((error: unknown) => {
-      traditionalDataPromise = null;
+      traditionalDataPromises.delete(cacheKey);
       throw error;
     });
-  return traditionalDataPromise;
+  traditionalDataPromises.set(cacheKey, promise);
+  return promise;
 }

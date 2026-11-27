@@ -36,6 +36,23 @@ import {
   trialAdvancementTimeMultiplier,
   type TrialAdvancementConfig,
 } from "./trial-advancement";
+import {
+  chooseTrialKalpas,
+  isRuleAllowedByKalpas,
+  isTrialKalpaId,
+  kalpaCardAttachments,
+  kalpaChequyMaskCount,
+  kalpaDelayedObscure,
+  kalpaExpandsToLevel3,
+  kalpaExtraBossCount,
+  kalpaMinQuestionSeconds,
+  kalpaPauseKeepFraction,
+  kalpaSampleTimeMultiplier,
+  kalpaSharedPausePenaltySeconds,
+  kalpaSkipTimePenaltySeconds,
+  kalpaWrongAnswerPenaltySeconds,
+  type TrialKalpaId,
+} from "./trial-kalpas";
 
 export const TRIAL_STAGE_COUNT = 7;
 export const TRIAL_NORMAL_SECONDS = 30;
@@ -93,6 +110,7 @@ export function trialSkipBudgetWithoutSpending(
 }
 
 export type TrialPhase =
+  | "kalpa-intro"
   | "stage-intro"
   | "playing"
   | "boss"
@@ -111,6 +129,19 @@ export type TrialCardSource =
   | "inherited"
   | "wildcard";
 
+export type TrialChequyDirection =
+  | "n"
+  | "ne"
+  | "e"
+  | "se"
+  | "s"
+  | "sw"
+  | "w"
+  | "nw";
+
+export const TRIAL_CHEQUY_DIRECTIONS: readonly TrialChequyDirection[] =
+  ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
+
 export interface TrialCard {
   uid: number;
   symbolId: number;
@@ -121,14 +152,19 @@ export interface TrialCard {
   remainingQuantity?: number;
   groupColor?: number;
   obscuredAtMs?: number;
+  obscureBatch?: 0 | 1;
+  obscureIntervalMs?: number;
   obscured?: boolean;
+  chequyDirection?: TrialChequyDirection;
   mustIgnore?: boolean;
+  linkedCardUid?: number;
   displayGlyph?: string;
   attachedComponents?: number[];
   displayMode?:
     | "component"
     | "compound"
     | "attached"
+    | "negative"
     | "overlay"
     | "quantity"
     | "obscured"
@@ -261,6 +297,7 @@ interface HallraumBossPlan {
   chars: [string, string];
   ways: [number[], number[]];
   inheritedSlots: [number, number];
+  inheritedSources: number[];
 }
 
 interface FugueQuestionPlan {
@@ -355,13 +392,18 @@ export interface TrialState {
   stage: number;
   ruleId: string;
   forcedRuleId: string | null;
+  kalpaIds: TrialKalpaId[];
+  forcedKalpaId: TrialKalpaId | null;
   questionsPerStage: number;
+  bossesPerStage: number;
+  bossIndexInStage: number;
   partLengthPlan: number[];
   questionInStage: number;
   skipsRemaining: number;
   skipsUsed: number;
   timeLimit: number;
   remaining: number;
+  wrongPenaltySerial: number;
   paused: boolean;
   revealing: boolean;
   feedback: TrialFeedback;
@@ -380,6 +422,7 @@ export type TrialSessionEvent =
   | "state"
   | "tick"
   | "rule"
+  | "kalpa"
   | "obscure";
 type TrialListener = (
   state: TrialState,
@@ -399,6 +442,11 @@ interface TrialChoice {
   prefabrication?: {
     indices: [number, number];
     glyph: string;
+  };
+  apophasis?: {
+    indices: number[];
+    glyph: string;
+    subtrahend: number;
   };
   overlay?: {
     indices: [number, number];
@@ -555,7 +603,7 @@ export function hallraumComponentDiversityWeight(
   return 0.05;
 }
 
-const TRIAL_CRIS_BASE_REWARDS = [100, 150, 180, 220, 280];
+const TRIAL_CRIS_BASE_REWARDS = [100, 150, 180, 220, 280, 350];
 const TRIAL_CRIS_PROGRESS_FACTORS = [
   0,
   0,
@@ -608,9 +656,11 @@ export class TrialSession {
   private readonly advancement: TrialAdvancementConfig;
   private readonly includeSupplementaryChars: boolean;
   private readonly pausePenalty: boolean;
+  private readonly testPreview: boolean;
   private readonly crisLedger: CrisLedger | null;
   private readonly rules: TrialRulesData | null;
-  private readonly stageRuleIds: string[];
+  private readonly initialKalpaIds: TrialKalpaId[];
+  private stageRuleIds: string[];
   private pinyin: PinyinData | null;
   private traditional: TraditionalData | null;
   private gestalt: GestaltData | null;
@@ -688,7 +738,10 @@ export class TrialSession {
     number[]
   >();
   private hallraumSteps: HallraumStep[] = [];
-  private hallraumBossPlan: HallraumBossPlan | null = null;
+  private hallraumBossPlans: HallraumBossPlan[] = [];
+  private get hallraumBossPlan(): HallraumBossPlan | null {
+    return this.hallraumBossPlans[0] ?? null;
+  }
   private fugueQuestions: FugueQuestionPlan[] = [];
   private fugueQuestionIndex = 0;
   private fugueBossPlans: [FugueBossPlan, FugueBossPlan] | null =
@@ -708,12 +761,22 @@ export class TrialSession {
   private questionElapsedMs = 0;
   private totalQuestionTimeMs = 0;
   private timedQuestionCount = 0;
+  private stageSharedBudgetBase: number | null = null;
   private sharedTimeRemaining: number | null = null;
   private currentRecorded = false;
   private usedStageChars = new Set<string>();
   private usedStageBags = new Set<string>();
   private usedReductionSources = new Set<number>();
   private usedPrefabricationHints = new Set<string>();
+  private usedApophasisHints = new Set<string>();
+  private apophasisIndex: Map<
+    string,
+    Array<{
+      dChar: string;
+      dWay: number[];
+      subtrahend: number;
+    }>
+  > | null = null;
   private cardUid = 0;
 
   constructor(
@@ -731,6 +794,10 @@ export class TrialSession {
     composition: CompositionData | null = null,
     assonance: AssonanceData | null = null,
     wordAnswers: WordAnswerData | null = null,
+    options: {
+      testPreview?: boolean;
+      initialKalpaIds?: readonly TrialKalpaId[];
+    } = {},
   ) {
     this.data = data;
     this.random = random;
@@ -741,15 +808,21 @@ export class TrialSession {
     this.includeSupplementaryChars =
       settings.includeSupplementaryChars;
     this.pausePenalty = pausePenalty;
+    this.testPreview = Boolean(options.testPreview);
     this.onEncounter = onEncounter;
     this.crisLedger = crisLedger;
     this.rules = rules;
-    this.stageRuleIds = rules
-      ? chooseTrialStageRuleIds(rules, this.random)
-      : Array.from(
-          { length: TRIAL_STAGE_COUNT },
-          () => FALLBACK_TRIAL_RULE.id,
-        );
+    const drawnKalpaIds: TrialKalpaId[] =
+      options.initialKalpaIds !== undefined
+        ? [...options.initialKalpaIds]
+        : this.testPreview && this.advancement.kalpaCount > 0
+          ? chooseTrialKalpas(
+              this.advancement.kalpaCount,
+              this.random,
+            )
+          : [];
+    this.initialKalpaIds = [...drawnKalpaIds];
+    this.stageRuleIds = this.pickStageRuleIds(drawnKalpaIds);
     this.pinyin = pinyin;
     this.traditional = traditional;
     this.gestalt = gestalt;
@@ -770,18 +843,27 @@ export class TrialSession {
       }
     }
     this.state = {
-      phase: "stage-intro",
+      phase:
+        drawnKalpaIds.length > 0
+          ? "kalpa-intro"
+          : "stage-intro",
       stage: 1,
       ruleId: this.stageRuleIds[0],
       forcedRuleId: null,
+      kalpaIds: [...drawnKalpaIds],
+      forcedKalpaId: null,
       questionsPerStage:
         this.advancement.normalQuestionsPerStage,
+      bossesPerStage:
+        1 + kalpaExtraBossCount(this.initialKalpaIds),
+      bossIndexInStage: 0,
       partLengthPlan: [],
       questionInStage: 0,
       skipsRemaining: this.advancement.initialSkips,
       skipsUsed: 0,
       timeLimit: 0,
       remaining: 0,
+      wrongPenaltySerial: 0,
       paused: false,
       revealing: false,
       feedback: "",
@@ -801,6 +883,62 @@ export class TrialSession {
     this.buildAnswerWordIndexes();
   }
 
+  private pickStageRuleIds(
+    kalpaIds: readonly TrialKalpaId[],
+  ): string[] {
+    if (!this.rules) {
+      return Array.from(
+        { length: TRIAL_STAGE_COUNT },
+        () => FALLBACK_TRIAL_RULE.id,
+      );
+    }
+    return chooseTrialStageRuleIds(this.rules, this.random, {
+      testPreview: this.testPreview,
+      allowRule: (rule) =>
+        isRuleAllowedByKalpas(kalpaIds, rule),
+    });
+  }
+
+  proceedFromKalpaIntro(): void {
+    if (this.state.phase !== "kalpa-intro") {
+      return;
+    }
+    this.state.phase = "stage-intro";
+    this.emit();
+  }
+
+  setKalpaOverride(kalpaId: TrialKalpaId | null): void {
+    if (
+      this.state.phase !== "kalpa-intro" &&
+      this.state.phase !== "stage-intro"
+    ) {
+      return;
+    }
+    if (kalpaId === null) {
+      this.state.forcedKalpaId = null;
+      this.state.kalpaIds = [...this.initialKalpaIds];
+    } else {
+      if (!isTrialKalpaId(kalpaId)) {
+        throw new Error(`Unknown trial kalpa: ${kalpaId}`);
+      }
+      this.state.forcedKalpaId = kalpaId;
+      this.state.kalpaIds = [kalpaId];
+    }
+    this.state.bossesPerStage =
+      1 + kalpaExtraBossCount(this.state.kalpaIds);
+    this.stageRuleIds = this.pickStageRuleIds(
+      this.state.kalpaIds,
+    );
+    if (this.state.forcedRuleId === null) {
+      this.state.ruleId = this.activeRule(
+        this.state.stage,
+      ).id;
+    }
+    this.emit(
+      this.state.phase === "kalpa-intro" ? "kalpa" : "rule",
+    );
+  }
+
   beginStage(): void {
     if (this.state.phase !== "stage-intro") {
       return;
@@ -815,8 +953,12 @@ export class TrialSession {
     this.usedStageBags.clear();
     this.usedReductionSources.clear();
     this.usedPrefabricationHints.clear();
+    this.usedApophasisHints.clear();
     this.hallraumSteps = [];
-    this.hallraumBossPlan = null;
+    this.hallraumBossPlans = [];
+    this.state.bossesPerStage =
+      1 + kalpaExtraBossCount(this.state.kalpaIds);
+    this.state.bossIndexInStage = 0;
     this.clearFugueTimers();
     this.fugueQuestions = [];
     this.fugueQuestionIndex = 0;
@@ -824,14 +966,17 @@ export class TrialSession {
     if ((rule.policy.prompt.normal.inheritedCards ?? 0) > 0) {
       this.buildHallraumChain();
     }
-    this.sharedTimeRemaining =
+    this.stageSharedBudgetBase =
       rule.timing.sharedBudgetSeconds === undefined
         ? null
-        : this.timedSeconds(
+        : this.timedBaseSeconds(
             rule.timing.sharedBudgetSeconds,
             1,
             rule,
           );
+    this.sharedTimeRemaining = this.effectiveSharedBudget(
+      rule,
+    );
     this.state.partLengthPlan =
       this.buildPartLengthPlan(rule);
     this.state.ruleId = rule.id;
@@ -931,16 +1076,21 @@ export class TrialSession {
 
   togglePause(): void {
     if (
+      this.state.phase === "kalpa-intro" ||
       this.state.phase === "stage-intro" ||
       this.state.phase === "results" ||
       this.state.revealing
     ) {
       return;
     }
+    const kalpaPauseKeep = kalpaPauseKeepFraction(
+      this.state.kalpaIds,
+    );
     if (this.state.fugue) {
       if (!this.state.paused) {
         this.freezeFugueTimers();
-        if (this.pausePenalty) {
+        if (this.pausePenalty || kalpaPauseKeep !== null) {
+          const keepFraction = kalpaPauseKeep ?? 0.5;
           for (const slot of this.state.fugue.slots) {
             if (
               slot.mode !== "done" &&
@@ -948,7 +1098,7 @@ export class TrialSession {
             ) {
               slot.remaining = Math.max(
                 1,
-                Math.ceil(slot.remaining / 2),
+                Math.ceil(slot.remaining * keepFraction),
               );
             }
           }
@@ -974,11 +1124,20 @@ export class TrialSession {
       this.clearTimer();
       const rulePausePenalty =
         this.activeRule().timing.pausePenaltySeconds;
+      const kalpaSharedPenalty =
+        kalpaSharedPausePenaltySeconds(this.state.kalpaIds);
       this.state.remaining =
         rulePausePenalty !== undefined
-          ? Math.max(0, remaining - rulePausePenalty)
-          : this.pausePenalty
-            ? Math.max(1, Math.ceil(remaining / 2))
+          ? Math.max(
+              0,
+              remaining -
+                (kalpaSharedPenalty ?? rulePausePenalty),
+            )
+          : this.pausePenalty || kalpaPauseKeep !== null
+            ? Math.max(
+                1,
+                Math.ceil(remaining * (kalpaPauseKeep ?? 0.5)),
+              )
             : remaining;
       if (
         this.activeRule().timing.sharedBudgetSeconds !==
@@ -1066,6 +1225,7 @@ export class TrialSession {
     this.state.boss.cards = cards;
     this.state.boss.consumedCardIds =
       this.consumedBossCardIds(cards);
+    this.syncObscuredCards(performance.now());
     this.state.boss.submissionCount =
       this.state.boss.pendingSubmissions.length;
     this.state.feedback = "";
@@ -1099,6 +1259,7 @@ export class TrialSession {
         this.state.questionInStage >=
         this.state.questionsPerStage
       ) {
+        this.state.bossIndexInStage = 1;
         this.startBoss();
       } else {
         this.state.questionInStage += 1;
@@ -1123,7 +1284,8 @@ export class TrialSession {
     const failed = this.state.history.at(-1);
     const expectedSlot =
       this.state.phase === "boss"
-        ? this.state.questionsPerStage + 1
+        ? this.state.questionsPerStage +
+          Math.max(1, this.state.bossIndexInStage)
         : this.state.questionInStage;
     if (
       failed &&
@@ -1135,6 +1297,7 @@ export class TrialSession {
     }
     this.state.skipsRemaining -= 1;
     this.state.skipsUsed += 1;
+    this.applySharedSkipAdjustment(null);
     if (this.state.phase === "playing") {
       this.showNormalQuestion();
     } else {
@@ -1163,8 +1326,14 @@ export class TrialSession {
     ) {
       return;
     }
+    const liveRemaining =
+      this.activeRule().timing.sharedBudgetSeconds !==
+      undefined
+        ? this.remainingSeconds()
+        : null;
     this.state.skipsRemaining -= 1;
     this.state.skipsUsed += 1;
+    this.applySharedSkipAdjustment(liveRemaining);
     if (this.state.phase === "playing") {
       this.showNormalQuestion();
     } else {
@@ -1480,6 +1649,59 @@ export class TrialSession {
         components[group.indices[1]],
       );
     });
+    components.forEach((symbolId, index) => {
+      if (!groupedIndices.has(index)) {
+        cards.push(this.makeCard(symbolId));
+      }
+    });
+    return shuffle(cards, this.random);
+  }
+
+  private makeNegativeCard(
+    symbolId: number,
+    linkedCardUid: number,
+  ): TrialCard {
+    return {
+      uid: this.cardUid++,
+      symbolId,
+      source: "answer",
+      components: [],
+      remainingComponents: [],
+      mustIgnore: true,
+      linkedCardUid,
+      displayMode: "negative",
+    };
+  }
+
+  private cardsWithApophasis(
+    components: readonly number[],
+    groups: ReadonlyArray<{
+      indices: number[];
+      glyph: string;
+      subtrahend: number;
+    }>,
+  ): TrialCard[] {
+    const groupedIndices = new Set<number>();
+    const cards: TrialCard[] = [];
+    for (const group of groups) {
+      const subComponents = group.indices.map((index) => {
+        groupedIndices.add(index);
+        return components[index];
+      });
+      const dCard: TrialCard = {
+        uid: this.cardUid++,
+        symbolId: subComponents[0],
+        source: "answer",
+        components: [...subComponents],
+        remainingComponents: [...subComponents],
+        displayGlyph: group.glyph,
+        displayMode: "compound",
+      };
+      cards.push(dCard);
+      cards.push(
+        this.makeNegativeCard(group.subtrahend, dCard.uid),
+      );
+    }
     components.forEach((symbolId, index) => {
       if (!groupedIndices.has(index)) {
         cards.push(this.makeCard(symbolId));
@@ -2329,6 +2551,9 @@ export class TrialSession {
   }
 
   private cardComponents(card: TrialCard): number[] {
+    if (card.mustIgnore || card.displayMode === "negative") {
+      return [];
+    }
     return [
       ...(card.remainingComponents ??
         card.components ??
@@ -2380,11 +2605,21 @@ export class TrialSession {
     );
   }
 
+  private allowedLevelsForRule(
+    rule: TrialRuleDefinition,
+  ): number[] {
+    const base = rule.selection.levels ?? [1, 2];
+    if (kalpaExpandsToLevel3(this.state.kalpaIds, rule)) {
+      return [...new Set([...base, 3])];
+    }
+    return [...base];
+  }
+
   private charAllowedByRule(
     rule: TrialRuleDefinition,
     char: string,
   ): boolean {
-    const allowed = rule.selection.levels ?? [1, 2];
+    const allowed = this.allowedLevelsForRule(rule);
     const level = this.data.levels.get(char);
     return level !== undefined && allowed.includes(level);
   }
@@ -2601,7 +2836,10 @@ export class TrialSession {
     const normalChars = new Set<string>();
     let normalWays = 0;
     for (const length of normalLengths) {
-      const choices = this.availableTraditionalChoices(length);
+      const choices = this.availableTraditionalChoices(
+        length,
+        rule,
+      );
       const chars = new Set(
         choices.map((choice) => choice.char),
       );
@@ -2624,7 +2862,8 @@ export class TrialSession {
     ]
       .filter(
         (length) =>
-          this.availableTraditionalChoices(length).length > 0,
+          this.availableTraditionalChoices(length, rule)
+            .length > 0,
       )
       .sort((left, right) => left - right);
     const canAssignDistinctChars = (
@@ -2637,6 +2876,7 @@ export class TrialSession {
         }
         for (const choice of this.availableTraditionalChoices(
           lengths[index],
+          rule,
         )) {
           if (used.has(choice.char)) {
             continue;
@@ -2710,7 +2950,24 @@ export class TrialSession {
     };
   }
 
-  private timedSeconds(
+  private applySkipTimePenalty(baseSeconds: number): number {
+    const perSkip = kalpaSkipTimePenaltySeconds(
+      this.state.kalpaIds,
+    );
+    const totalPenalty = perSkip * this.state.skipsUsed;
+    if (totalPenalty <= 0) {
+      return Math.max(1, baseSeconds);
+    }
+    const floor =
+      kalpaMinQuestionSeconds(this.state.kalpaIds) ?? 1;
+    const clampedFloor = Math.min(
+      Math.max(1, baseSeconds),
+      floor,
+    );
+    return Math.max(clampedFloor, baseSeconds - totalPenalty);
+  }
+
+  private timedBaseSeconds(
     baseSeconds: number,
     multiplier: number,
     rule = this.activeRule(),
@@ -2720,14 +2977,78 @@ export class TrialSession {
         rule.stars,
         this.advancement,
       );
+    const kalpaMultiplier = kalpaSampleTimeMultiplier(
+      this.state.kalpaIds,
+      this.random,
+    );
     return Math.max(
       1,
       Math.round(
         baseSeconds *
           multiplier *
-          advancementMultiplier,
+          advancementMultiplier *
+          kalpaMultiplier,
       ),
     );
+  }
+
+  private timedSeconds(
+    baseSeconds: number,
+    multiplier: number,
+    rule = this.activeRule(),
+  ): number {
+    return this.applySkipTimePenalty(
+      this.timedBaseSeconds(baseSeconds, multiplier, rule),
+    );
+  }
+
+  private effectiveSharedBudget(
+    rule = this.activeRule(),
+  ): number | null {
+    const sharedBudget = rule.timing.sharedBudgetSeconds;
+    if (sharedBudget === undefined) {
+      return null;
+    }
+    if (this.stageSharedBudgetBase === null) {
+      this.stageSharedBudgetBase = this.timedBaseSeconds(
+        sharedBudget,
+        1,
+        rule,
+      );
+    }
+    return this.applySkipTimePenalty(
+      this.stageSharedBudgetBase,
+    );
+  }
+
+  private applySharedSkipAdjustment(
+    liveRemaining: number | null,
+  ): void {
+    const effectiveBudget = this.effectiveSharedBudget();
+    if (effectiveBudget === null) {
+      return;
+    }
+    const skipPenalty = kalpaSkipTimePenaltySeconds(
+      this.state.kalpaIds,
+    );
+    const current =
+      liveRemaining ??
+      this.sharedTimeRemaining ??
+      effectiveBudget;
+    if (skipPenalty > 0) {
+      const floor =
+        kalpaMinQuestionSeconds(this.state.kalpaIds) ?? 1;
+      const clampedFloor = Math.min(current, floor);
+      this.sharedTimeRemaining = Math.min(
+        effectiveBudget,
+        Math.max(clampedFloor, current - skipPenalty),
+      );
+    } else {
+      this.sharedTimeRemaining = Math.min(
+        effectiveBudget,
+        current,
+      );
+    }
   }
 
   private buildChoices(): void {
@@ -2899,7 +3220,7 @@ export class TrialSession {
       this.traditional.chars,
     )) {
       const level = this.data.levels.get(char);
-      if (level !== 1 && level !== 2) {
+      if (level !== 1 && level !== 2 && level !== 3) {
         continue;
       }
       for (const displayChar of traditionalChars) {
@@ -2942,6 +3263,10 @@ export class TrialSession {
       kind === "normal" &&
       rule.policy.prompt.normal.mode ===
       "prefabricated-components";
+    const usesApophasis =
+      kind === "normal" &&
+      rule.policy.prompt.normal.mode ===
+      "apophasis-components";
     return [...choices.values()]
       .filter(
         (choice) =>
@@ -2962,6 +3287,14 @@ export class TrialSession {
                 new Set([choice.char]),
                 this.usedPrefabricationHints,
                 choice.char,
+                this.testPreview ? [way] : undefined,
+              ).length > 0) &&
+            (!usesApophasis ||
+              this.apophasisOptionsForWay(
+                way,
+                choice.char,
+                this.usedApophasisHints,
+                true,
               ).length > 0),
         ),
       }))
@@ -3062,11 +3395,36 @@ export class TrialSession {
     );
   }
 
+  private prefabricationMatchesContiguousSubsequence(
+    glyph: string,
+    answerWays: readonly (readonly number[])[],
+  ): boolean {
+    const hintWays = this.data.ways.get(glyph) ?? [];
+    for (const hintWay of hintWays) {
+      if (hintWay.length !== 2) {
+        continue;
+      }
+      const [first, second] = hintWay;
+      for (const answerWay of answerWays) {
+        for (let index = 0; index + 1 < answerWay.length; index += 1) {
+          if (
+            answerWay[index] === first &&
+            answerWay[index + 1] === second
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
   private prefabricationOptionsForComponents(
     components: readonly number[],
     excludedChars = new Set<string>(),
     excludedHints = this.usedPrefabricationHints,
     avoidExistingWayFor?: string,
+    avoidContiguousInWays?: readonly (readonly number[])[],
   ): Array<{
     indices: [number, number];
     glyph: string;
@@ -3092,6 +3450,15 @@ export class TrialSession {
               !excludedHints.has(char),
           );
         for (const glyph of chars) {
+          if (
+            avoidContiguousInWays &&
+            this.prefabricationMatchesContiguousSubsequence(
+              glyph,
+              avoidContiguousInWays,
+            )
+          ) {
+            continue;
+          }
           if (
             avoidExistingWayFor &&
             this.prefabricationMatchesExistingWay(
@@ -3127,6 +3494,7 @@ export class TrialSession {
         new Set([answerChar]),
         this.usedPrefabricationHints,
         answerChar,
+        this.testPreview ? [way] : undefined,
       ),
       this.random,
     );
@@ -3138,6 +3506,187 @@ export class TrialSession {
         indices: [...option.indices],
         glyph: option.glyph,
       },
+    };
+  }
+
+  private getApophasisIndex(): Map<
+    string,
+    Array<{
+      dChar: string;
+      dWay: number[];
+      subtrahend: number;
+    }>
+  > {
+    if (this.apophasisIndex) {
+      return this.apophasisIndex;
+    }
+    const index = new Map<
+      string,
+      Array<{
+        dChar: string;
+        dWay: number[];
+        subtrahend: number;
+      }>
+    >();
+    for (const [dChar, dWays] of this.data.ways.entries()) {
+      if (
+        !this.data.levels.has(dChar) ||
+        !this.data.isBasicPlaneCharacter(dChar) ||
+        !this.data.isCharSelectable(dChar)
+      ) {
+        continue;
+      }
+      for (const dWay of dWays) {
+        if (dWay.length < 3) {
+          continue;
+        }
+        const seenSubtrahends = new Set<number>();
+        for (let ei = 0; ei < dWay.length; ei += 1) {
+          const subtrahend = dWay[ei];
+          if (
+            seenSubtrahends.has(subtrahend) ||
+            !this.data.component(subtrahend).renderable
+          ) {
+            continue;
+          }
+          seenSubtrahends.add(subtrahend);
+          const subset = dWay.filter((_, idx) => idx !== ei);
+          if (subset.includes(subtrahend)) {
+            continue;
+          }
+          const key = this.symbolIdBagKey(subset);
+          const bucket = index.get(key) ?? [];
+          bucket.push({ dChar, dWay, subtrahend });
+          index.set(key, bucket);
+        }
+      }
+    }
+    this.apophasisIndex = index;
+    return index;
+  }
+
+  private apophasisHasCommonContiguousSlice(
+    leftWay: readonly number[],
+    rightWay: readonly number[],
+    subset: readonly number[],
+  ): boolean {
+    const length = subset.length;
+    if (leftWay.length < length || rightWay.length < length) {
+      return false;
+    }
+    const targetKey = this.symbolIdBagKey(subset);
+    const leftSlices = new Set<string>();
+    for (let i = 0; i + length <= leftWay.length; i += 1) {
+      const slice = leftWay.slice(i, i + length);
+      if (this.symbolIdBagKey(slice) === targetKey) {
+        leftSlices.add(slice.join(","));
+      }
+    }
+    if (leftSlices.size === 0) {
+      return false;
+    }
+    for (let j = 0; j + length <= rightWay.length; j += 1) {
+      const slice = rightWay.slice(j, j + length);
+      if (leftSlices.has(slice.join(","))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private apophasisOptionsForWay(
+    way: readonly number[],
+    answerChar: string,
+    excludedHints = this.usedApophasisHints,
+    limitOne = false,
+  ): Array<{
+    indices: number[];
+    glyph: string;
+    subtrahend: number;
+  }> {
+    if (way.length < 3) {
+      return [];
+    }
+    const index = this.getApophasisIndex();
+    const options: Array<{
+      indices: number[];
+      glyph: string;
+      subtrahend: number;
+    }> = [];
+    const total = 1 << way.length;
+    for (let mask = 1; mask < total; mask += 1) {
+      const indices: number[] = [];
+      const subset: number[] = [];
+      const remainder: number[] = [];
+      for (let bit = 0; bit < way.length; bit += 1) {
+        if ((mask & (1 << bit)) !== 0) {
+          indices.push(bit);
+          subset.push(way[bit]);
+        } else {
+          remainder.push(way[bit]);
+        }
+      }
+      if (subset.length < 2 || remainder.length < 1) {
+        continue;
+      }
+      const candidates =
+        index.get(this.symbolIdBagKey(subset)) ?? [];
+      for (const cand of candidates) {
+        if (
+          cand.dChar === answerChar ||
+          excludedHints.has(cand.dChar)
+        ) {
+          continue;
+        }
+        if (remainder.includes(cand.subtrahend)) {
+          continue;
+        }
+        if (
+          this.apophasisHasCommonContiguousSlice(
+            way,
+            cand.dWay,
+            subset,
+          )
+        ) {
+          continue;
+        }
+        options.push({
+          indices,
+          glyph: cand.dChar,
+          subtrahend: cand.subtrahend,
+        });
+        if (limitOne) {
+          return options;
+        }
+      }
+    }
+    return options;
+  }
+
+  private resolveApophasisForWay(
+    way: readonly number[],
+    answerChar: string,
+  ): {
+    indices: number[];
+    glyph: string;
+    subtrahend: number;
+  } | null {
+    const option = pickRandom(
+      this.apophasisOptionsForWay(
+        way,
+        answerChar,
+        this.usedApophasisHints,
+        false,
+      ),
+      this.random,
+    );
+    if (!option) {
+      return null;
+    }
+    return {
+      indices: [...option.indices],
+      glyph: option.glyph,
+      subtrahend: option.subtrahend,
     };
   }
 
@@ -3319,6 +3868,14 @@ export class TrialSession {
             choice.char,
           )
         : null;
+    const apophasis =
+      this.activeRule().policy.prompt.normal.mode ===
+      "apophasis-components"
+        ? this.resolveApophasisForWay(
+            way,
+            choice.char,
+          )
+        : null;
     const overlay =
       this.activeRule().policy.prompt.normal.mode ===
       "overlay-components"
@@ -3340,6 +3897,15 @@ export class TrialSession {
     ) {
       throw new Error(
         "Unable to resolve a prefabrication question.",
+      );
+    }
+    if (
+      this.activeRule().policy.prompt.normal.mode ===
+        "apophasis-components" &&
+      !apophasis
+    ) {
+      throw new Error(
+        "Unable to resolve an apophasis question.",
       );
     }
     if (
@@ -3370,6 +3936,9 @@ export class TrialSession {
         prefabrication.prefabrication.glyph,
       );
     }
+    if (apophasis) {
+      this.usedApophasisHints.add(apophasis.glyph);
+    }
     if (
       length >= 7 &&
       this.state.partLengthPlan.length > 0
@@ -3393,6 +3962,7 @@ export class TrialSession {
         : undefined,
       prefabrication:
         prefabrication?.prefabrication,
+      apophasis: apophasis ?? undefined,
       overlay: overlay ?? undefined,
       repetend: usesRepetition,
       wildcardIndex: wildcard?.index,
@@ -3514,11 +4084,14 @@ export class TrialSession {
 
   private availableTraditionalChoices(
     length: number,
+    rule = this.activeRule(),
   ): TrialChoice[] {
     return (
       this.traditionalChoicesByLength.get(length) ?? []
     ).filter(
-      (choice) => !this.usedStageChars.has(choice.char),
+      (choice) =>
+        !this.usedStageChars.has(choice.char) &&
+        this.charAllowedByRule(rule, choice.char),
     );
   }
 
@@ -4012,7 +4585,11 @@ export class TrialSession {
           ? this.cardsWithPrefabrication(answerWay, [
               choice.prefabrication,
             ])
-          : choice.reduction
+          : choice.apophasis
+            ? this.cardsWithApophasis(answerWay, [
+                choice.apophasis,
+              ])
+            : choice.reduction
             ? this.cardsWithReduction(
                 answerWay,
                 choice.reduction,
@@ -4074,13 +4651,8 @@ export class TrialSession {
     baseSeconds: number,
     multiplier: number,
   ): void {
-    const sharedBudget =
-      this.activeRule().timing.sharedBudgetSeconds;
-    if (sharedBudget !== undefined) {
-      const effectiveBudget = this.timedSeconds(
-        sharedBudget,
-        1,
-      );
+    const effectiveBudget = this.effectiveSharedBudget();
+    if (effectiveBudget !== null) {
       this.sharedTimeRemaining ??= effectiveBudget;
       this.state.timeLimit = effectiveBudget;
       this.state.remaining = Math.min(
@@ -4100,13 +4672,10 @@ export class TrialSession {
     remainingBeforeBonus: number,
   ): void {
     const timing = this.activeRule().timing;
-    if (timing.sharedBudgetSeconds === undefined) {
+    const effectiveBudget = this.effectiveSharedBudget();
+    if (effectiveBudget === null) {
       return;
     }
-    const effectiveBudget = this.timedSeconds(
-      timing.sharedBudgetSeconds,
-      1,
-    );
     this.sharedTimeRemaining = Math.min(
       effectiveBudget,
       remainingBeforeBonus +
@@ -4134,6 +4703,11 @@ export class TrialSession {
       );
     }
     this.state.current = question;
+    this.applyKalpaAttachments(
+      "normal",
+      this.state.current.displayCards,
+      [question.answerWay],
+    );
     this.scheduleObscuration(
       "normal",
       this.state.current.displayCards,
@@ -4198,8 +4772,7 @@ export class TrialSession {
           this.state.current.displayCards,
         ));
     if (!acceptedAnswer) {
-      this.state.feedback = "wrong";
-      this.emit();
+      this.failWrongSubmission();
       return;
     }
     const remainingBeforeBonus = this.remainingSeconds();
@@ -4230,6 +4803,7 @@ export class TrialSession {
         this.state.questionInStage >=
         this.state.questionsPerStage
       ) {
+        this.state.bossIndexInStage = 1;
         this.startBoss();
       } else {
         this.state.questionInStage += 1;
@@ -4243,6 +4817,9 @@ export class TrialSession {
     this.clearTimers();
     this.currentRecorded = false;
     this.questionElapsedMs = 0;
+    if (this.state.bossIndexInStage < 1) {
+      this.state.bossIndexInStage = 1;
+    }
     const rule = this.activeRule();
     if ((rule.policy.prompt.boss.inheritedCards ?? 0) > 0) {
       this.startHallraumBoss(rule);
@@ -4296,6 +4873,9 @@ export class TrialSession {
     const usesPrefabrication =
       rule.policy.prompt.boss.mode ===
       "prefabricated-components";
+    const usesApophasis =
+      rule.policy.prompt.boss.mode ===
+      "apophasis-components";
     const usesOverlay =
       rule.policy.prompt.boss.mode ===
       "overlay-components";
@@ -4316,10 +4896,16 @@ export class TrialSession {
       indices: [number, number];
       glyph: string;
     }> = [];
+    let apophasisGroups: Array<{
+      indices: number[];
+      glyph: string;
+      subtrahend: number;
+    }> = [];
     let overlayGroups: Array<{
       indices: [number, number];
     }> = [];
-    const attempts = usesPrefabrication
+    const attempts =
+      usesPrefabrication || usesApophasis
       ? 64
       : usesRepetition
         ? 128
@@ -4327,9 +4913,7 @@ export class TrialSession {
           ? 64
         : 1;
     for (
-      let attempt = 0;
-      attempt < attempts;
-      attempt += 1
+      let attempt = 0; attempt < attempts; attempt += 1
     ) {
       if (usesRepetition && attempt > 0) {
         selectedLengths = pickWeighted(
@@ -4376,12 +4960,19 @@ export class TrialSession {
             choices.map((choice) => choice.char),
           )
         : [];
+      apophasisGroups = usesApophasis
+        ? this.pickBossApophasisGroups(
+            ways,
+            choices.map((choice) => choice.char),
+          )
+        : [];
       overlayGroups = usesOverlay
         ? this.pickBossOverlayGroups(ways)
         : [];
       if (
         (!usesPrefabrication ||
           prefabricationGroups.length === 2) &&
+        (!usesApophasis || apophasisGroups.length === 2) &&
         (!usesRepetition ||
           ways.length === choices.length) &&
         (!usesOutland ||
@@ -4400,6 +4991,7 @@ export class TrialSession {
       (usesRepetition && ways.length !== choices.length) ||
       (usesPrefabrication &&
         prefabricationGroups.length !== 2) ||
+      (usesApophasis && apophasisGroups.length !== 2) ||
       (usesOutland &&
         !ways.every((way) =>
           this.outlandWayCanAttach(
@@ -4431,7 +5023,12 @@ export class TrialSession {
             ways.flat(),
             prefabricationGroups,
           )
-        : usesOverlay
+        : usesApophasis
+          ? this.cardsWithApophasis(
+              ways.flat(),
+              apophasisGroups,
+            )
+          : usesOverlay
           ? this.cardsWithOverlay(
               ways.flat(),
               overlayGroups,
@@ -4461,6 +5058,11 @@ export class TrialSession {
         this.usedPrefabricationHints.add(group.glyph);
       }
     }
+    if (usesApophasis) {
+      for (const group of apophasisGroups) {
+        this.usedApophasisHints.add(group.glyph);
+      }
+    }
     if (
       !this.addRuleDecoy(
         "boss",
@@ -4470,10 +5072,12 @@ export class TrialSession {
     ) {
       throw new Error("Unable to add the trial boss decoy cards.");
     }
+    this.applyKalpaAttachments("boss", cards, ways);
     this.scheduleObscuration("boss", cards);
     this.state.phase = "boss";
     this.state.questionInStage =
-      this.state.questionsPerStage + 1;
+      this.state.questionsPerStage +
+      Math.max(1, this.state.bossIndexInStage);
     this.state.current = null;
     this.state.boss = {
       cards,
@@ -4536,7 +5140,12 @@ export class TrialSession {
   private startHallraumBoss(
     rule: TrialRuleDefinition,
   ): void {
-    const plan = this.hallraumBossPlan;
+    const plan =
+      this.state.bossIndexInStage <= 1
+        ? this.hallraumBossPlan
+        : this.hallraumBossPlans[
+            this.state.bossIndexInStage - 1
+          ];
     if (!plan) {
       throw new Error(
         "Hallraum boss plan is not ready.",
@@ -4552,9 +5161,12 @@ export class TrialSession {
       groups.flat(),
       this.random,
     );
+    this.applyKalpaAttachments("boss", cards, plan.ways);
+    this.scheduleObscuration("boss", cards);
     this.state.phase = "boss";
     this.state.questionInStage =
-      this.state.questionsPerStage + 1;
+      this.state.questionsPerStage +
+      Math.max(1, this.state.bossIndexInStage);
     this.state.current = null;
     this.state.boss = {
       cards,
@@ -4573,11 +5185,7 @@ export class TrialSession {
         [...plan.ways[1]],
       ],
       expandedComponents: [],
-      inheritedSources: [
-        ...(this.hallraumSteps[
-          this.hallraumSteps.length - 1
-        ]?.way ?? []),
-      ],
+      inheritedSources: [...plan.inheritedSources],
       pendingAnswers: [],
       pendingSubmissions: [],
       pendingAnswer: "",
@@ -4634,9 +5242,12 @@ export class TrialSession {
           group.answers[0].char,
         ) ?? [...group.components],
     );
+    this.applyKalpaAttachments("boss", cards, expectedWays);
+    this.scheduleObscuration("boss", cards);
     this.state.phase = "boss";
     this.state.questionInStage =
-      this.state.questionsPerStage + 1;
+      this.state.questionsPerStage +
+      Math.max(1, this.state.bossIndexInStage);
     this.state.current = null;
     this.state.boss = {
       cards,
@@ -4713,9 +5324,12 @@ export class TrialSession {
     this.usedStageBags.add(
       `word:${picked.entry.word}`,
     );
+    this.applyKalpaAttachments("boss", cards, picked.recipe);
+    this.scheduleObscuration("boss", cards);
     this.state.phase = "boss";
     this.state.questionInStage =
-      this.state.questionsPerStage + 1;
+      this.state.questionsPerStage +
+      Math.max(1, this.state.bossIndexInStage);
     this.state.current = null;
     this.state.boss = {
       cards,
@@ -4787,9 +5401,12 @@ export class TrialSession {
     this.usedStageBags.add(
       `assonance:${picked.entry.word}`,
     );
+    this.applyKalpaAttachments("boss", cards, picked.recipe);
+    this.scheduleObscuration("boss", cards);
     this.state.phase = "boss";
     this.state.questionInStage =
-      this.state.questionsPerStage + 1;
+      this.state.questionsPerStage +
+      Math.max(1, this.state.bossIndexInStage);
     this.state.current = null;
     this.state.boss = {
       cards,
@@ -4879,9 +5496,12 @@ export class TrialSession {
     this.usedStageBags.add(
       `dissonance:${picked.entry.word}`,
     );
+    this.applyKalpaAttachments("boss", cards, picked.recipe);
+    this.scheduleObscuration("boss", cards);
     this.state.phase = "boss";
     this.state.questionInStage =
-      this.state.questionsPerStage + 1;
+      this.state.questionsPerStage +
+      Math.max(1, this.state.bossIndexInStage);
     this.state.current = null;
     this.state.boss = {
       cards,
@@ -4938,6 +5558,9 @@ export class TrialSession {
     const options = this.prefabricationOptionsForComponents(
       components,
       new Set(expectedAnswers),
+      this.usedPrefabricationHints,
+      undefined,
+      this.testPreview ? ways : undefined,
     );
     const combinations: Array<
       [
@@ -4996,6 +5619,151 @@ export class TrialSession {
       return [];
     }
     return pickRandom(combinations, this.random);
+  }
+
+  private pickBossApophasisGroups(
+    ways: number[][],
+    expectedAnswers: string[],
+  ): Array<{
+    indices: number[];
+    glyph: string;
+    subtrahend: number;
+  }> {
+    const components = ways.flat();
+    const totalLength = components.length;
+    if (totalLength < 4) {
+      return [];
+    }
+    const index = this.getApophasisIndex();
+    const excludedChars = new Set(expectedAnswers);
+    const maskOptions: Array<{
+      mask: number;
+      indices: number[];
+      candidates: Array<{
+        dChar: string;
+        subtrahend: number;
+      }>;
+    }> = [];
+    const limit = 1 << totalLength;
+    for (let mask = 1; mask < limit; mask += 1) {
+      const indices: number[] = [];
+      const subset: number[] = [];
+      for (let bit = 0; bit < totalLength; bit += 1) {
+        if ((mask & (1 << bit)) !== 0) {
+          indices.push(bit);
+          subset.push(components[bit]);
+        }
+      }
+      if (subset.length < 2 || subset.length > totalLength - 2) {
+        continue;
+      }
+      const candidates = (
+        index.get(this.symbolIdBagKey(subset)) ?? []
+      )
+        .filter(
+          (cand) =>
+            !excludedChars.has(cand.dChar) &&
+            !this.usedApophasisHints.has(cand.dChar) &&
+            !ways.some((answerWay) =>
+              this.apophasisHasCommonContiguousSlice(
+                answerWay,
+                cand.dWay,
+                subset,
+              ),
+            ),
+        )
+        .map(({ dChar, subtrahend }) => ({ dChar, subtrahend }));
+      if (candidates.length > 0) {
+        maskOptions.push({ mask, indices, candidates });
+      }
+    }
+    if (maskOptions.length < 2) {
+      return [];
+    }
+    const shuffledMasks = shuffle(maskOptions, this.random);
+    const validPairs: Array<{
+      left: (typeof maskOptions)[number];
+      right: (typeof maskOptions)[number];
+      remainder: number[];
+    }> = [];
+    for (
+      let i = 0;
+      i < shuffledMasks.length && validPairs.length < 64;
+      i += 1
+    ) {
+      for (
+        let j = i + 1;
+        j < shuffledMasks.length && validPairs.length < 64;
+        j += 1
+      ) {
+        const left = shuffledMasks[i];
+        const right = shuffledMasks[j];
+        if ((left.mask & right.mask) !== 0) {
+          continue;
+        }
+        const usedMask = left.mask | right.mask;
+        const remainder: number[] = [];
+        for (let bit = 0; bit < totalLength; bit += 1) {
+          if ((usedMask & (1 << bit)) === 0) {
+            remainder.push(components[bit]);
+          }
+        }
+        const hasCompatible = left.candidates.some(
+          (c1) =>
+            !remainder.includes(c1.subtrahend) &&
+            right.candidates.some(
+              (c2) =>
+                c2.dChar !== c1.dChar &&
+                !remainder.includes(c2.subtrahend),
+            ),
+        );
+        if (hasCompatible) {
+          validPairs.push({ left, right, remainder });
+        }
+      }
+    }
+    if (validPairs.length === 0) {
+      return [];
+    }
+    const chosenPair = pickRandom(validPairs, this.random);
+    const compatibleCombos: Array<
+      [
+        { dChar: string; subtrahend: number },
+        { dChar: string; subtrahend: number },
+      ]
+    > = [];
+    for (const c1 of chosenPair.left.candidates) {
+      if (chosenPair.remainder.includes(c1.subtrahend)) {
+        continue;
+      }
+      for (const c2 of chosenPair.right.candidates) {
+        if (
+          c2.dChar !== c1.dChar &&
+          !chosenPair.remainder.includes(c2.subtrahend)
+        ) {
+          compatibleCombos.push([c1, c2]);
+        }
+      }
+    }
+    if (compatibleCombos.length === 0) {
+      return [];
+    }
+    const [first, second] = pickRandom(
+      compatibleCombos,
+      this.random,
+    );
+    return [
+      {
+        indices: chosenPair.left.indices,
+        glyph: first.dChar,
+        subtrahend: first.subtrahend,
+      },
+      {
+        indices: chosenPair.right.indices,
+        glyph: second.dChar,
+        subtrahend: second.subtrahend,
+      },
+    ];
   }
 
   private pickBossOverlayGroups(
@@ -5152,6 +5920,8 @@ export class TrialSession {
     if (
       this.activeRule().policy.prompt.boss.mode ===
         "prefabricated-components" ||
+      this.activeRule().policy.prompt.boss.mode ===
+        "apophasis-components" ||
       this.activeRule().policy.prompt.boss.mode ===
         "overlay-components"
     ) {
@@ -5571,8 +6341,7 @@ export class TrialSession {
         pendingAnswers.length + chars.length ||
       !assignment
     ) {
-      this.state.feedback = "wrong";
-      this.emit();
+      this.failWrongSubmission();
       return;
     }
     this.state.boss.cards = assignment.remainingCards;
@@ -5591,6 +6360,7 @@ export class TrialSession {
       this.consumedBossCardIds(
         assignment.remainingCards,
       );
+    this.syncObscuredCards(performance.now());
     this.state.boss.submissionCount =
       this.state.boss.pendingAnswers.length;
     this.state.draft = "";
@@ -5605,8 +6375,7 @@ export class TrialSession {
       ) {
         this.completeBoss(this.state.boss.pendingAnswer);
       } else {
-        this.state.feedback = "wrong";
-        this.emit();
+        this.failWrongSubmission();
       }
       return;
     }
@@ -5627,8 +6396,7 @@ export class TrialSession {
       word.startsWith(sequence),
     );
     if (matchingWords.length === 0) {
-      this.state.feedback = "wrong";
-      this.emit();
+      this.failWrongSubmission();
       return;
     }
     const assignment =
@@ -5647,8 +6415,7 @@ export class TrialSession {
             matchingWords,
           );
     if (!assignment) {
-      this.state.feedback = "wrong";
-      this.emit();
+      this.failWrongSubmission();
       return;
     }
     boss.cards = assignment.remainingCards;
@@ -5665,6 +6432,7 @@ export class TrialSession {
     boss.consumedCardIds = this.consumedBossCardIds(
       assignment.remainingCards,
     );
+    this.syncObscuredCards(performance.now());
     boss.submissionCount = boss.pendingAnswers.length;
     this.state.draft = "";
     if (acceptedWords.includes(sequence)) {
@@ -5798,6 +6566,8 @@ export class TrialSession {
     if (
       this.activeRule().policy.prompt.boss.mode ===
         "prefabricated-components" ||
+      this.activeRule().policy.prompt.boss.mode ===
+        "apophasis-components" ||
       this.activeRule().policy.prompt.boss.mode ===
         "overlay-components"
     ) {
@@ -7306,7 +8076,10 @@ export class TrialSession {
       const key = `${use.cardUid}:${use.symbolId}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    return cards.flatMap((card) => {
+    const nextCards = cards.flatMap((card) => {
+      if (card.mustIgnore || card.displayMode === "negative") {
+        return [card];
+      }
       const components = this.cardComponents(card);
       const usedKeys = [...counts.entries()].filter(
         ([key]) =>
@@ -7354,6 +8127,14 @@ export class TrialSession {
           ]
         : [];
     });
+    const activeCardIds = new Set(
+      nextCards.map((card) => card.uid),
+    );
+    return nextCards.filter(
+      (card) =>
+        card.linkedCardUid === undefined ||
+        activeCardIds.has(card.linkedCardUid),
+    );
   }
 
   private remainingAnswerComponents(
@@ -7420,6 +8201,15 @@ export class TrialSession {
   }
 
   private advanceFromBoss(cleared: boolean): void {
+    const currentBossIndex = Math.max(
+      1,
+      this.state.bossIndexInStage,
+    );
+    if (currentBossIndex < this.state.bossesPerStage) {
+      this.state.bossIndexInStage = currentBossIndex + 1;
+      this.startBoss();
+      return;
+    }
     if (this.state.stage >= TRIAL_STAGE_COUNT) {
       this.finish(cleared);
       return;
@@ -7433,6 +8223,7 @@ export class TrialSession {
     ).id;
     this.state.phase = "stage-intro";
     this.state.questionInStage = 0;
+    this.state.bossIndexInStage = 0;
     this.grantSkipForCompletedStage(completedStage);
     this.state.timeLimit = 0;
     this.state.remaining = 0;
@@ -7579,7 +8370,9 @@ export class TrialSession {
     this.state.history.push({
       stage: this.state.stage,
       ruleId: this.state.ruleId,
-      slot: this.state.questionsPerStage + 1,
+      slot:
+        this.state.questionsPerStage +
+        Math.max(1, this.state.bossIndexInStage),
       kind: "boss",
       answerWay: this.state.boss.expectedWays.flatMap(
         (way) => [...way],
@@ -7703,6 +8496,8 @@ export class TrialSession {
       this.activeRule().policy.prompt.boss.mode ===
         "prefabricated-components" ||
       this.activeRule().policy.prompt.boss.mode ===
+        "apophasis-components" ||
+      this.activeRule().policy.prompt.boss.mode ===
         "overlay-components" ||
       this.activeRule().policy.prompt.boss.mode ===
         "repetend-components"
@@ -7723,6 +8518,18 @@ export class TrialSession {
             : {}),
         }),
       );
+      const linkedNegatives = new Map<number, TrialCard[]>();
+      for (const card of this.state.boss.initialCards) {
+        if (
+          card.displayMode === "negative" &&
+          card.linkedCardUid !== undefined
+        ) {
+          const list =
+            linkedNegatives.get(card.linkedCardUid) ?? [];
+          list.push(card);
+          linkedNegatives.set(card.linkedCardUid, list);
+        }
+      }
       return (
         this.state.boss.revealAnswers ??
         this.state.boss.expectedAnswers
@@ -7752,6 +8559,11 @@ export class TrialSession {
             }
             const card = available[cardIndex];
             cards.set(card.uid, card);
+            for (const negCard of linkedNegatives.get(
+              card.uid,
+            ) ?? []) {
+              cards.set(negCard.uid, negCard);
+            }
             if (!card.components) {
               available.splice(cardIndex, 1);
               continue;
@@ -7895,33 +8707,216 @@ export class TrialSession {
     );
   }
 
+  private isOrdinaryComponentCard(card: TrialCard): boolean {
+    return (
+      card.source === "answer" &&
+      (card.displayMode === undefined ||
+        card.displayMode === "component") &&
+      !card.obscured &&
+      !card.mustIgnore &&
+      !card.components &&
+      !card.displayGlyph &&
+      !card.attachedComponents?.length &&
+      card.quantity === undefined
+    );
+  }
+
+  private applyKalpaAttachments(
+    kind: "normal" | "boss",
+    cards: TrialCard[],
+    answerWays: readonly (readonly number[])[],
+  ): void {
+    const attachments = kalpaCardAttachments(
+      this.state.kalpaIds,
+    );
+    if (attachments.length === 0 || cards.length === 0) {
+      return;
+    }
+    for (const attachment of attachments) {
+      const componentIds = new Set(
+        this.data
+          .componentIds()
+          .filter((symbolId) =>
+            attachment.components.includes(
+              this.data.component(symbolId).name,
+            ),
+          ),
+      );
+      if (componentIds.size === 0) {
+        continue;
+      }
+      const containsInterference =
+        cards.some(
+          (card) =>
+            componentIds.has(card.symbolId) ||
+            Boolean(
+              card.components?.some((id) =>
+                componentIds.has(id),
+              ),
+            ) ||
+            Boolean(
+              card.attachedComponents?.some((id) =>
+                componentIds.has(id),
+              ),
+            ),
+        ) ||
+        answerWays.some((way) =>
+          way.some((id) => componentIds.has(id)),
+        );
+      if (containsInterference) {
+        continue;
+      }
+      const index = this.outlandCompositeIndex(
+        attachment.components,
+      );
+      const candidates: Array<{
+        card: TrialCard;
+        options: OutlandCompositeOption[];
+      }> = [];
+      for (const card of cards) {
+        if (!this.isOrdinaryComponentCard(card)) {
+          continue;
+        }
+        const options = index.get(`${card.symbolId}|1`);
+        if (options && options.length > 0) {
+          candidates.push({ card, options });
+        }
+      }
+      if (candidates.length === 0) {
+        continue;
+      }
+      const probability =
+        kind === "boss"
+          ? attachment.bossChance
+          : attachment.normalChance;
+      if (probability < 1 && this.random() >= probability) {
+        continue;
+      }
+      const picked =
+        candidates[
+          Math.min(
+            candidates.length - 1,
+            Math.floor(this.random() * candidates.length),
+          )
+        ];
+      const option =
+        picked.options[
+          Math.min(
+            picked.options.length - 1,
+            Math.floor(
+              this.random() * picked.options.length,
+            ),
+          )
+        ];
+      picked.card.displayGlyph = option.glyph;
+      picked.card.displayMode = "attached";
+      picked.card.attachedComponents = [...option.attached];
+    }
+  }
+
+  private isEligibleForKalpaCardMask(card: TrialCard): boolean {
+    return (
+      card.source !== "wildcard" &&
+      card.source !== "inherited" &&
+      card.displayMode !== "wildcard" &&
+      !card.obscured
+    );
+  }
+
   private scheduleObscuration(
     kind: "normal" | "boss",
     cards: TrialCard[],
   ): void {
-    const cardPolicy = this.activeRule().policy.cards[kind];
-    if (
-      cardPolicy.display !== "obscured" ||
-      cardPolicy.obscureAfterMs === undefined ||
-      cards.length === 0
-    ) {
+    if (cards.length === 0) {
       return;
     }
-    const targetCount =
-      cardPolicy.obscureCount === "all"
-        ? cards.length
-        : Math.min(
-            cards.length,
-            cardPolicy.obscureCount ?? 0,
-          );
-    const targets = shuffle(
-      [...cards],
-      this.random,
-    ).slice(0, targetCount);
-    for (const card of targets) {
-      card.obscuredAtMs = cardPolicy.obscureAfterMs;
-      card.obscured = false;
-      card.displayMode = "obscured";
+    const cardPolicy = this.activeRule().policy.cards[kind];
+    if (cardPolicy.display === "obscured") {
+      if (cardPolicy.obscureAlternatingIntervalMs !== undefined) {
+        const shuffled = shuffle([...cards], this.random);
+        const lower = Math.floor(shuffled.length / 2);
+        const upper = Math.ceil(shuffled.length / 2);
+        const initialHiddenCount =
+          lower === upper
+            ? lower
+            : this.random() < 0.5
+              ? lower
+              : upper;
+        shuffled.forEach((card, index) => {
+          const hiddenFirst = index < initialHiddenCount;
+          card.obscureBatch = hiddenFirst ? 0 : 1;
+          card.obscureIntervalMs =
+            cardPolicy.obscureAlternatingIntervalMs;
+          card.obscured = hiddenFirst;
+          if (!card.displayMode) {
+            card.displayMode = "obscured";
+          }
+        });
+      } else if (cardPolicy.obscureAfterMs !== undefined) {
+        const targetCount =
+          cardPolicy.obscureCount === "all"
+            ? cards.length
+            : Math.min(
+                cards.length,
+                cardPolicy.obscureCount ?? 0,
+              );
+        const targets = shuffle(
+          [...cards],
+          this.random,
+        ).slice(0, targetCount);
+        for (const card of targets) {
+          card.obscuredAtMs = cardPolicy.obscureAfterMs;
+          card.obscured = false;
+          if (!card.displayMode) {
+            card.displayMode = "obscured";
+          }
+        }
+      }
+    }
+
+    const delayedKalpa = kalpaDelayedObscure(
+      this.state.kalpaIds,
+    );
+    if (delayedKalpa) {
+      const eligible = cards.filter(
+        (card) =>
+          this.isEligibleForKalpaCardMask(card) &&
+          card.obscuredAtMs === undefined &&
+          card.obscureBatch === undefined,
+      );
+      const targets = shuffle(eligible, this.random).slice(
+        0,
+        Math.min(eligible.length, delayedKalpa.count),
+      );
+      for (const card of targets) {
+        card.obscuredAtMs = delayedKalpa.afterMs;
+        card.obscured = false;
+      }
+    }
+
+    const chequyCount = kalpaChequyMaskCount(
+      this.state.kalpaIds,
+    );
+    if (chequyCount > 0) {
+      const eligible = cards.filter(
+        (card) =>
+          this.isEligibleForKalpaCardMask(card) &&
+          card.chequyDirection === undefined,
+      );
+      const targets = shuffle(eligible, this.random).slice(
+        0,
+        Math.min(eligible.length, chequyCount),
+      );
+      for (const card of targets) {
+        const dirIndex = Math.min(
+          TRIAL_CHEQUY_DIRECTIONS.length - 1,
+          Math.floor(
+            this.random() * TRIAL_CHEQUY_DIRECTIONS.length,
+          ),
+        );
+        card.chequyDirection =
+          TRIAL_CHEQUY_DIRECTIONS[dirIndex];
+      }
     }
   }
 
@@ -8154,25 +9149,25 @@ export class TrialSession {
   }
 
   private pickHallraumBossPlan(
-    finalStep: HallraumStep,
+    sourceWay: readonly number[],
     usedChars: ReadonlySet<string>,
   ): HallraumBossPlan | null {
     const sourceIndices = shuffle(
-      finalStep.way.map((_, index) => index),
+      sourceWay.map((_, index) => index),
       this.random,
     );
     for (const firstIndex of sourceIndices) {
       for (const secondIndex of shuffle(
-        finalStep.way.map((_, index) => index),
+        sourceWay.map((_, index) => index),
         this.random,
       )) {
         if (firstIndex === secondIndex) {
           continue;
         }
         const firstInherited =
-          finalStep.way[firstIndex];
+          sourceWay[firstIndex];
         const secondInherited =
-          finalStep.way[secondIndex];
+          sourceWay[secondIndex];
         for (let firstLength = 2; firstLength <= 6; firstLength += 1) {
           const secondLengths = shuffle(
             [6, 7, 8]
@@ -8192,7 +9187,7 @@ export class TrialSession {
           const rankedFirst =
             this.rankHallraumCandidates(
               firstEntries,
-              finalStep.way,
+              sourceWay,
               firstInherited,
             ).slice(0, 160);
           for (const secondLength of secondLengths) {
@@ -8206,7 +9201,7 @@ export class TrialSession {
             const rankedSecond =
               this.rankHallraumCandidates(
                 secondEntries,
-                finalStep.way,
+                sourceWay,
                 secondInherited,
               ).slice(0, 160);
             for (const first of rankedFirst) {
@@ -8260,6 +9255,7 @@ export class TrialSession {
                     first.components.indexOf(firstInherited),
                     second.components.indexOf(secondInherited),
                   ],
+                  inheritedSources: [...sourceWay],
                 };
               }
             }
@@ -8281,26 +9277,42 @@ export class TrialSession {
         return false;
       }
       if (depth >= this.state.questionsPerStage) {
-        const boss = this.pickHallraumBossPlan(
-          steps[steps.length - 1],
-          usedChars,
-        );
-        if (!boss) {
-          return false;
+        const bossCount = Math.max(1, this.state.bossesPerStage);
+        const bossPlans: HallraumBossPlan[] = [];
+        const chainUsed = new Set(usedChars);
+        let prevSources: readonly number[] =
+          steps[steps.length - 1].way;
+        for (
+          let bossIndex = 0;
+          bossIndex < bossCount;
+          bossIndex += 1
+        ) {
+          const boss = this.pickHallraumBossPlan(
+            prevSources,
+            chainUsed,
+          );
+          if (!boss) {
+            return false;
+          }
+          bossPlans.push({
+            chars: [...boss.chars],
+            ways: [
+              [...boss.ways[0]],
+              [...boss.ways[1]],
+            ],
+            inheritedSlots: [...boss.inheritedSlots],
+            inheritedSources: [...boss.inheritedSources],
+          });
+          chainUsed.add(boss.chars[0]);
+          chainUsed.add(boss.chars[1]);
+          prevSources = [...boss.ways[0], ...boss.ways[1]];
         }
         this.hallraumSteps = steps.map((step) => ({
           ...step,
           way: [...step.way],
           acceptedAnswers: [...step.acceptedAnswers],
         }));
-        this.hallraumBossPlan = {
-          chars: [...boss.chars],
-          ways: [
-            [...boss.ways[0]],
-            [...boss.ways[1]],
-          ],
-          inheritedSlots: [...boss.inheritedSlots],
-        };
+        this.hallraumBossPlans = bossPlans;
         this.usedStageChars = new Set(usedChars);
         return true;
       }
@@ -8886,7 +9898,9 @@ export class TrialSession {
     this.state.history.push({
       stage: this.state.stage,
       ruleId: this.state.ruleId,
-      slot: this.state.questionsPerStage + 1,
+      slot:
+        this.state.questionsPerStage +
+        Math.max(1, this.state.bossIndexInStage),
       kind: "boss",
       answerWay: boss.expectedWays.flatMap((way) => [
         ...way,
@@ -9423,6 +10437,11 @@ export class TrialSession {
     if (cached) {
       return cached;
     }
+    const componentNames = new Set(
+      this.data
+        .componentIds()
+        .map((symbolId) => this.data.component(symbolId).name),
+    );
     const familyIds = new Set(
       this.data
         .componentIds()
@@ -9436,6 +10455,7 @@ export class TrialSession {
     for (const [glyph, ways] of this.data.ways) {
       if (
         [...glyph].length !== 1 ||
+        componentNames.has(glyph) ||
         !this.data.isCharSelectable(glyph)
       ) {
         continue;
@@ -9683,6 +10703,9 @@ export class TrialSession {
       (this.questionRunStartedAt === null
         ? 0
         : now - this.questionRunStartedAt);
+    const consumedBossIds = new Set(
+      this.state.boss?.consumedCardIds ?? [],
+    );
     const groups: TrialCard[][] = [];
     if (this.state.current) {
       groups.push(this.state.current.displayCards);
@@ -9696,7 +10719,27 @@ export class TrialSession {
     let changed = false;
     for (const cards of groups) {
       for (const card of cards) {
+        const isConsumedBossCard =
+          this.state.phase === "boss" &&
+          consumedBossIds.has(card.uid);
         if (
+          card.obscureBatch !== undefined &&
+          card.obscureIntervalMs !== undefined
+        ) {
+          const hiddenBatch =
+            Math.floor(activeElapsedMs / card.obscureIntervalMs) %
+            2;
+          const shouldObscure =
+            !isConsumedBossCard &&
+            card.obscureBatch === hiddenBatch;
+          if (Boolean(card.obscured) !== shouldObscure) {
+            card.obscured = shouldObscure;
+            changed = true;
+          }
+          continue;
+        }
+        if (
+          !isConsumedBossCard &&
           !card.obscured &&
           card.obscuredAtMs !== undefined &&
           activeElapsedMs >= card.obscuredAtMs
@@ -9842,6 +10885,38 @@ export class TrialSession {
       0,
       Math.ceil((this.deadline - performance.now()) / 1000),
     );
+  }
+
+  private failWrongSubmission(): void {
+    const penaltySeconds = kalpaWrongAnswerPenaltySeconds(
+      this.state.kalpaIds,
+    );
+    if (penaltySeconds <= 0) {
+      this.state.feedback = "wrong";
+      this.emit();
+      return;
+    }
+    this.deadline -= penaltySeconds * 1000;
+    const remaining = this.remainingSeconds();
+    this.state.remaining = remaining;
+    this.state.wrongPenaltySerial += 1;
+    if (
+      this.activeRule().timing.sharedBudgetSeconds !==
+      undefined
+    ) {
+      this.sharedTimeRemaining = remaining;
+    }
+    if (remaining <= 0) {
+      if (this.state.phase === "playing") {
+        this.recordNormal(false);
+      } else if (this.state.phase === "boss") {
+        this.recordBoss(false);
+      }
+      this.revealMiss();
+      return;
+    }
+    this.state.feedback = "wrong";
+    this.emit();
   }
 
   private revealMiss(): void {

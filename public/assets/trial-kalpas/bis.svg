@@ -1,0 +1,68 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="bis-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <g id="bis-front" transform="translate(66, 75) rotate(-13) scale(1.06)">
+  <path d="
+    M -2.3 -31 L 2.3 -31 L 2.3 -26.5 L 6.8 -26.5 L 6.8 -22 L 2.3 -22 L 2.3 -18.5
+    L 10.5 -18.5 C 11.4 -18.5, 11.8 -17.6, 11.4 -16.6
+    L 6.8 -5.5 L -6.8 -5.5
+    L -11.4 -16.6 C -11.8 -17.6, -11.4 -18.5, -10.5 -18.5
+    L -2.3 -18.5 L -2.3 -22 L -6.8 -22 L -6.8 -26.5 L -2.3 -26.5 Z
+  "></path>
+  <path d="
+    M -9.2 -3.2 L 9.2 -3.2 C 9.9 -3.2, 10.2 -2.5, 10.2 -1.6 L 10.2 0.2 C 10.2 1.1, 9.7 1.6, 8.9 1.6
+    L 6.4 1.6 C 6.4 9.5, 7.6 15, 9.6 19.2
+    L -9.6 19.2 C -7.6 15, -6.4 9.5, -6.4 1.6
+    L -8.9 1.6 C -9.7 1.6, -10.2 1.1, -10.2 0.2 L -10.2 -1.6 C -10.2 -2.5, -9.9 -3.2, -9.2 -3.2 Z
+  "></path>
+  <path d="
+    M -11 21 L 11 21 L 11 24.5 L 13.5 25.5 L 13.5 31 L -13.5 31 L -13.5 25.5 L -11 24.5 Z
+  "></path></g>
+    <g id="bis-back" transform="translate(94, 85) rotate(14) scale(1.02)">
+  <path d="
+    M -2.3 -31 L 2.3 -31 L 2.3 -26.5 L 6.8 -26.5 L 6.8 -22 L 2.3 -22 L 2.3 -18.5
+    L 10.5 -18.5 C 11.4 -18.5, 11.8 -17.6, 11.4 -16.6
+    L 6.8 -5.5 L -6.8 -5.5
+    L -11.4 -16.6 C -11.8 -17.6, -11.4 -18.5, -10.5 -18.5
+    L -2.3 -18.5 L -2.3 -22 L -6.8 -22 L -6.8 -26.5 L -2.3 -26.5 Z
+  "></path>
+  <path d="
+    M -9.2 -3.2 L 9.2 -3.2 C 9.9 -3.2, 10.2 -2.5, 10.2 -1.6 L 10.2 0.2 C 10.2 1.1, 9.7 1.6, 8.9 1.6
+    L 6.4 1.6 C 6.4 9.5, 7.6 15, 9.6 19.2
+    L -9.6 19.2 C -7.6 15, -6.4 9.5, -6.4 1.6
+    L -8.9 1.6 C -9.7 1.6, -10.2 1.1, -10.2 0.2 L -10.2 -1.6 C -10.2 -2.5, -9.9 -3.2, -9.2 -3.2 Z
+  "></path>
+  <path d="
+    M -11 21 L 11 21 L 11 24.5 L 13.5 25.5 L 13.5 31 L -13.5 31 L -13.5 25.5 L -11 24.5 Z
+  "></path></g>
+    <mask id="bis-front-hollow">
+      <rect width="160" height="160" fill="white"></rect>
+      <g transform="translate(66, 75) rotate(-13) scale(1.06)">
+  <!-- 冠杯镂空（净白） -->
+  <path d="M -7.6 -15.6 L 7.6 -15.6 L 4.8 -8.3 L -4.8 -8.3 Z" fill="black"></path>
+  <!-- 柱身镂空（净白） -->
+  <path d="M -3.5 1.8 L 3.5 1.8 C 3.7 8.5, 4.6 13.5, 6 16.5 L -6 16.5 C -4.6 13.5, -3.7 8.5, -3.5 1.8 Z" fill="black"></path>
+  <!-- 底座镂空（净白） -->
+  <path d="M -8.4 23.6 L 8.4 23.6 L 10.4 26.2 L 10.4 28.2 L -10.4 28.2 L -10.4 26.2 Z" fill="black"></path></g>
+    </mask>
+    <mask id="bis-back-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#bis-front" fill="black" stroke="black" stroke-width="8.5" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="bis-bg-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#bis-front" fill="black" stroke="black" stroke-width="9" stroke-linejoin="round"></use>
+      <use href="#bis-back" fill="black" stroke="black" stroke-width="9" stroke-linejoin="round"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#bis-clip)" fill="currentColor">
+    <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z" mask="url(#bis-bg-mask)"></path>
+    <!-- 后方实心黑王 ♚ -->
+    <use href="#bis-back" mask="url(#bis-back-mask)"></use>
+    <!-- 前方白面粗框白王 ♔ -->
+    <use href="#bis-front" mask="url(#bis-front-hollow)"></use>
+  </g>
+</svg>

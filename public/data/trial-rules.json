@@ -13,7 +13,7 @@
     "byland-water": {
       "id": "byland-water",
       "name": "奇境：涉沧澜",
-      "english": "Eagre",
+      "english": "Byland: Eagre",
       "description": {
         "public": "题目中会混入「水」「氵」「冫」「雨」部件卡，请忽略它们。",
         "debug": "道中额外 1 张、守幕额外 2 张不同的「水」「氵」「冫」「雨」干扰卡；答案本身不含干扰部件。使用干扰卡组出的其他字判错。",
@@ -124,7 +124,7 @@
     "byland-herb": {
       "id": "byland-herb",
       "name": "奇境：披丛莽",
-      "english": "Verdure",
+      "english": "Byland: Verdure",
       "description": {
         "public": "题目中会混入「艹」「屮」「木」「禾」部件卡，请忽略它们。",
         "debug": "道中额外 1 张、守幕额外 2 张不同的「艹」「屮」「木」「禾」干扰卡；答案本身不含干扰部件。使用干扰卡组出的其他字判错。",
@@ -235,7 +235,7 @@
     "byland-mount": {
       "id": "byland-mount",
       "name": "奇境：临岩岫",
-      "english": "Cairn",
+      "english": "Byland: Cairn",
       "description": {
         "public": "题目中会混入「土」「石」「山」部件卡，请忽略它们。",
         "debug": "道中额外 1 张、守幕额外 2 张不同的「土」「石」「山」干扰卡；答案本身不含干扰部件。使用干扰卡组出的其他字判错。",
@@ -343,7 +343,7 @@
     "byland-people": {
       "id": "byland-people",
       "name": "奇境：徕远客",
-      "english": "Oost",
+      "english": "Byland: Oost",
       "description": {
         "public": "题目中会混入「人」「亻」「彳」部件卡，请忽略它们。",
         "debug": "道中额外 1 张、守幕额外 2 张不同的「人」「亻」「彳」干扰卡；答案本身不含干扰部件。使用干扰卡组出的其他字判错。",
@@ -451,7 +451,7 @@
     "byland-speech": {
       "id": "byland-speech",
       "name": "奇境：听浮嚣",
-      "english": "Whobub",
+      "english": "Byland: Whobub",
       "description": {
         "public": "题目中会混入「口」「讠」「耳」部件卡，请忽略它们。",
         "debug": "道中额外 1 张、守幕额外 2 张不同的「口」「讠」「耳」干扰卡；答案本身不含干扰部件。使用干扰卡组出的其他字判错。",
@@ -559,7 +559,7 @@
     "outland-water": {
       "id": "outland-water",
       "name": "厄境：绝九瀛",
-      "english": "Pelagus",
+      "english": "Outland: Pelagus",
       "description": {
         "public": "题目中会附着「水」「氵」「冫」「雨」部件卡，请忽略它们。",
         "debug": "「水」「氵」「冫」「雨」会与其它部件组成汉字；每个答案的附着数期望为 2，守幕两个答案合计期望为 4。",
@@ -672,7 +672,7 @@
     "outland-herb": {
       "id": "outland-herb",
       "name": "厄境：开榛薮",
-      "english": "Boscage",
+      "english": "Outland: Boscage",
       "description": {
         "public": "题目中会附着「艹」「屮」「木」「禾」部件卡，请忽略它们。",
         "debug": "「艹」「屮」「木」「禾」会与其它部件组成汉字；每个答案的附着数期望为 2，守幕两个答案合计期望为 4。",
@@ -785,7 +785,7 @@
     "outland-mount": {
       "id": "outland-mount",
       "name": "厄境：越嵩峦",
-      "english": "Massif",
+      "english": "Outland: Massif",
       "description": {
         "public": "题目中会附着「土」「石」「山」部件卡，请忽略它们。",
         "debug": "「土」「石」「山」会与其它部件组成汉字；每个答案的附着数期望为 2，守幕两个答案合计期望为 4。",
@@ -895,7 +895,7 @@
     "outland-people": {
       "id": "outland-people",
       "name": "厄境：脱尘网",
-      "english": "Middangeard",
+      "english": "Outland: Middangeard",
       "description": {
         "public": "题目中会附着「人」「亻」「彳」部件卡，请忽略它们。",
         "debug": "「人」「亻」「彳」会与其它部件组成汉字；每个答案的附着数期望为 2，守幕两个答案合计期望为 4。",
@@ -1005,7 +1005,7 @@
     "outland-speech": {
       "id": "outland-speech",
       "name": "厄境：断声讯",
-      "english": "Babel",
+      "english": "Outland: Babel",
       "description": {
         "public": "题目中会附着「口」「讠」「耳」部件卡，请忽略它们。",
         "debug": "「口」「讠」「耳」会与其它部件组成汉字；每个答案的附着数期望为 2，守幕两个答案合计期望为 4。",
@@ -2941,6 +2941,185 @@
               "answer"
             ],
             "display": "component"
+          }
+        }
+      }
+    },
+    "apophasis": {
+      "id": "apophasis",
+      "name": "遮诠",
+      "english": "Apophasis",
+      "previewOnly": true,
+      "description": {
+        "public": "题目会出现一张被减汉字与一张减数卡片。\n将两者相减，并与其他部件卡片组成答案。",
+        "debug": "道中显示 D、负数卡 -E 与剩余部件 C；守幕跨两个答案选取两组互不重叠的 S'，各自替换为 D 与负数卡 -E。",
+        "internal": "道中答案至少三部件（3–9 部件按 30:45:17:6:1.5:0.4:0.1 加权），拆为 S=S'+C（|S'|>=2），从通规一至三级可渲染汉字中找 D=S'+E（|E|=1，E∉S' 且 E∉C，S' 不能同时为 S 与 D 的连续相同子序列），幕内 D 去重。守幕选两个 2–6 部件字（原始合计 6–10 部件），跨两字选两组互不重叠的 S' 替换，-E 允许相同且随对应 D 完全消耗后淡出。"
+      },
+      "stars": 3,
+      "icon": "apophasis.svg",
+      "timing": {
+        "normalSeconds": 30,
+        "bossSeconds": 90,
+        "normalMultiplier": 1,
+        "bossMultiplier": 1
+      },
+      "selection": {
+        "normal": {
+          "partLengths": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "partWeights": {
+            "3": 30,
+            "4": 45,
+            "5": 17,
+            "6": 6,
+            "7": 1.5,
+            "8": 0.4,
+            "9": 0.1
+          }
+        },
+        "boss": {
+          "answerCount": 2,
+          "partLengths": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "totalParts": [
+            6,
+            10
+          ]
+        }
+      },
+      "policy": {
+        "prompt": {
+          "normal": {
+            "mode": "apophasis-components"
+          },
+          "boss": {
+            "mode": "apophasis-components"
+          }
+        },
+        "answer": {
+          "normal": {
+            "input": "character",
+            "acceptance": "answer-compatibility",
+            "unique": false
+          },
+          "boss": {
+            "input": "character",
+            "acceptance": "answer-compatibility",
+            "unique": false,
+            "distinct": true
+          }
+        },
+        "cards": {
+          "normal": {
+            "sources": [
+              "answer"
+            ],
+            "display": "apophasis"
+          },
+          "boss": {
+            "sources": [
+              "answer"
+            ],
+            "display": "apophasis"
+          }
+        }
+      }
+    },
+    "zoetrope": {
+      "id": "zoetrope",
+      "name": "西洋镜",
+      "english": "Zoetrope",
+      "previewOnly": true,
+      "description": {
+        "public": "所有卡片分为两批交替翻黑。",
+        "debug": "开局随机分成大小差不超过 1 的两批并遮挡其中一批；每累计有效答题 1.5 秒交替一次。BOSS 中已消耗淡出的卡不参与黑幕翻盖。",
+        "internal": "使用 2–10 部件默认题池（BOSS 2 字合计 6–8 部件），道中 30 秒、守幕 90 秒。开局将卡片随机均分为两批（奇数张随机取 ⌊N/2⌋ 或 ⌈N/2⌉），首批入场即翻黑，此后每累计 1500ms 有效作答时间切换遮挡批次；暂停冻结计时，答对、跳过或超时揭晓时全部展开。BOSS 保持初始两批，已消耗淡出的卡片不再翻黑。"
+      },
+      "stars": 2,
+      "icon": "zoetrope.svg",
+      "timing": {
+        "normalSeconds": 30,
+        "bossSeconds": 90,
+        "normalMultiplier": 1,
+        "bossMultiplier": 1
+      },
+      "selection": {
+        "normal": {
+          "partLengths": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        "boss": {
+          "answerCount": 2,
+          "partLengths": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "totalParts": [
+            6,
+            8
+          ]
+        }
+      },
+      "policy": {
+        "prompt": {
+          "normal": {
+            "mode": "answer-components"
+          },
+          "boss": {
+            "mode": "answer-components"
+          }
+        },
+        "answer": {
+          "normal": {
+            "input": "character",
+            "acceptance": "answer-compatibility",
+            "unique": false
+          },
+          "boss": {
+            "input": "character",
+            "acceptance": "answer-compatibility",
+            "unique": false,
+            "distinct": true
+          }
+        },
+        "cards": {
+          "normal": {
+            "sources": [
+              "answer"
+            ],
+            "display": "obscured",
+            "obscureAlternatingIntervalMs": 1500
+          },
+          "boss": {
+            "sources": [
+              "answer"
+            ],
+            "display": "obscured",
+            "obscureAlternatingIntervalMs": 1500
           }
         }
       }

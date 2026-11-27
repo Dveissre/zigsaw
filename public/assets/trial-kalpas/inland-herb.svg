@@ -1,0 +1,54 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="inland-wood-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <!-- 思源宋体 CN Bold「木」字实心轮廓（字号 60px，锚点 80,79） -->
+    <path id="inland-wood-char" d="M100.04 59.68 95.78 65.02H83.3V53.5C84.92 53.26 85.34 52.66 85.52 51.82L76.04 50.86V65.02H52.52L53.06 66.76H72.44C68.96 78.88 61.52 92.02 51.68 100.42L52.28 101.02C62.72 95.32 70.7 87.4 76.04 78.04V107.14H77.42C80.18 107.14 83.3 105.34 83.3 104.56V67.54C86.72 82.6 92.66 93.4 101.66 100.12C102.8 96.64 105.26 94.36 108.08 93.88L108.32 93.16C98.66 88.66 89.12 79.06 84.2 66.76H106.04C106.94 66.76 107.6 66.46 107.78 65.8C104.9 63.28 100.04 59.68 100.04 59.68Z"></path>
+    <g id="inland-wood-back">
+      <path d="M 63 21 C 51.21 32.09 58.33 46.32 70 56 C 72.61 43.47 74.25 27.49 63 21 Z"></path>
+      <path d="M 121 47 C 108.68 35.88 96.34 43.41 90 58 C 101.42 57.73 116.87 58.97 121 47 Z"></path>
+      <path d="M 27 98 C 40.25 104.14 55.16 91.57 67 83 C 49.61 76.77 31.3 80.26 27 98 Z"></path>
+      <path d="M 133 98 C 128.7 80.26 110.39 76.77 93 83 C 104.84 91.57 119.75 104.14 133 98 Z"></path>
+      <path d="M 80 148 C 93.43 139.36 89.1 123.88 80 112 C 73.6 123.88 68.43 139.36 80 148 Z"></path>
+    </g>
+    <g id="inland-wood-front">
+      <path d="M 81 14 C 74.65 25.79 84.28 41.66 91 54 C 98.89 38 98.22 19.89 81 14 Z"></path>
+      <path d="M 36 48 C 39.71 59.61 54.89 59.06 66 60 C 60.42 45.24 48.62 37.32 36 48 Z"></path>
+      <path d="M 14 77 C 25.73 85.2 42.82 76.4 56 70 C 40.38 61.73 21.78 61.53 14 77 Z"></path>
+      <path d="M 146 76 C 137.61 60.71 118.67 61.35 103 70 C 116.62 76.09 134.3 84.48 146 76 Z"></path>
+      <path d="M 39 116 C 54.63 121.95 64.06 109.82 66 94 C 55.06 98.76 40.1 104.11 39 116 Z"></path>
+      <path d="M 121 116 C 119.9 104.11 104.94 98.76 94 94 C 95.94 109.82 105.37 121.95 121 116 Z"></path>
+      <path d="M 67 144 C 76.02 133.2 70.53 113.85 67 99 C 56.89 113.85 54.02 133.2 67 144 Z"></path>
+      <path d="M 94 144 C 106.98 133.2 104.11 113.85 94 99 C 90.47 113.85 84.98 133.2 94 144 Z"></path>
+    </g>
+    <mask id="inland-wood-back-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <path d="M 63.63 25.97 C 62.08 34.29 64.76 43.94 67.78 50.62 C 66.99 43.5 66.14 33.48 63.63 25.97 Z" fill="black"></path>
+      <path d="M 116.36 47.69 C 107.92 45.54 99.39 49.06 94.02 53.6 C 100.19 51.29 109.36 49.6 116.36 47.69 Z" fill="black"></path>
+      <path d="M 32.28 95.06 C 40.92 91.33 51.59 85.72 59.62 82.78 C 50.73 83.41 39.35 87.13 32.28 95.06 Z" fill="black"></path>
+      <path d="M 127.72 95.06 C 120.65 87.13 109.27 83.41 100.38 82.78 C 108.41 85.72 119.08 91.33 127.72 95.06 Z" fill="black"></path>
+      <path d="M 80.27 142.96 C 83.28 135.04 82.44 124.96 80.84 117.76 C 80.02 124.96 78.88 135.04 80.27 142.96 Z" fill="black"></path>
+      <use href="#inland-wood-front" fill="black" stroke="black" stroke-width="4.4" stroke-linejoin="round"></use>
+      <use href="#inland-wood-char" fill="black" stroke="black" stroke-width="7.8" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-wood-front-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <path d="M 83.1 19.43 C 85.32 28.22 89.44 39.09 91.57 47.06 C 91.72 38.52 89.47 27.18 83.1 19.43 Z" fill="black"></path>
+      <path d="M 40.53 48.84 C 47.35 50.94 56.29 52.95 62.24 55.48 C 57.15 50.79 48.92 47.02 40.53 48.84 Z" fill="black"></path>
+      <path d="M 19.76 75.31 C 28.99 73.72 40.53 70.43 48.91 68.91 C 40.15 68.14 28.3 69.56 19.76 75.31 Z" fill="black"></path>
+      <path d="M 140.08 74.45 C 131.21 68.9 119.09 67.76 110.19 68.74 C 118.77 70.06 130.63 73.08 140.08 74.45 Z" fill="black"></path>
+      <path d="M 43.23 113.48 C 51.82 111.88 59.06 105.33 63.09 99.26 C 57.65 103.6 49.26 108.74 43.23 113.48 Z" fill="black"></path>
+      <path d="M 116.77 113.48 C 110.74 108.74 102.35 103.6 96.91 99.26 C 100.94 105.33 108.18 111.88 116.77 113.48 Z" fill="black"></path>
+      <path d="M 66.28 137.7 C 66.06 127.8 64.78 115.2 64.76 106.2 C 62.66 115.2 62.18 127.8 66.28 137.7 Z" fill="black"></path>
+      <path d="M 94.72 137.7 C 98.82 127.8 98.34 115.2 96.24 106.2 C 96.22 115.2 94.94 127.8 94.72 137.7 Z" fill="black"></path>
+      <use href="#inland-wood-char" fill="black" stroke="black" stroke-width="7.8" stroke-linejoin="round"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#inland-wood-clip)" fill="currentColor">
+    <use href="#inland-wood-back" mask="url(#inland-wood-back-mask)"></use>
+    <use href="#inland-wood-front" mask="url(#inland-wood-front-mask)"></use>
+    <use href="#inland-wood-char"></use>
+  </g>
+</svg>

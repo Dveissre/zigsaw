@@ -1,0 +1,134 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="inland-people-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <!-- 思源宋体 CN Bold「人」字实心轮廓（字号 60px，锚点 80,79） -->
+    <path id="inland-people-char" d="M80.84 54.01C82.4 53.77 82.88 53.23 83 52.33L73.16 51.37C73.1 70.45 73.7 89.77 51.74 105.79L52.4 106.63C74.84 95.89 79.22 80.53 80.36 65.23C81.86 84.31 86.36 98.41 101.42 106.33C102.26 102.43 104.54 99.97 108.2 99.31L108.26 98.59C87.74 91.03 82.1 77.05 80.84 54.01Z"></path>
+    <path id="inland-people-u0" d="M 79.5 27.86 C 83.26 27.86 84.78 31.22 84.3 35.46 C 83.9 38.42 82.46 40.18 82.22 41.62 C 85.14 42.66 89.45 45.3 91.06 51.14 C 92 55.3 92.27 71.3 91.73 150.5 L 67.27 150.5 C 66.73 71.3 67 55.3 67.94 51.14 C 69.55 45.3 73.86 42.66 76.78 41.62 C 76.54 40.18 75.1 38.42 74.7 35.46 C 74.22 31.22 75.74 27.86 79.5 27.86 Z"></path>
+    <path id="inland-people-u1" d="M 59.33 43.74 C 63.15 44.21 64.28 47.82 63.26 52.08 C 62.49 55.04 60.8 56.65 60.38 58.08 C 63.63 59.56 67.99 62.82 69.02 68.98 C 69.53 73.33 67.82 89.65 57.34 170.15 L 30.68 166.88 C 39.99 86.23 42.28 69.99 43.82 65.88 C 46.31 60.16 51.33 58.05 54.84 57.4 C 54.78 55.91 53.53 53.94 53.5 50.88 C 53.54 46.5 55.5 43.28 59.33 43.74 Z"></path>
+    <path id="inland-people-u2" d="M 100.67 44.24 C 104.5 43.78 106.46 47 106.5 51.38 C 106.47 54.44 105.22 56.41 105.16 57.9 C 108.67 58.55 113.69 60.66 116.18 66.38 C 117.72 70.49 120.01 86.73 129.32 167.38 L 102.66 170.65 C 92.18 90.15 90.47 73.83 90.98 69.48 C 92.01 63.32 96.37 60.06 99.62 58.58 C 99.2 57.15 97.51 55.54 96.74 52.58 C 95.72 48.32 96.85 44.71 100.67 44.24 Z"></path>
+    <path id="inland-people-u3" d="M 46.59 60.61 C 50.49 61.23 51.51 64.97 50.32 69.28 C 49.42 72.29 47.64 73.88 47.15 75.33 C 50.57 76.98 55.02 80.49 55.9 86.84 C 56.28 91.32 53.96 107.96 40.34 190 L 12.55 185.6 C 24.95 103.37 27.89 86.82 29.64 82.68 C 32.43 76.91 37.75 74.95 41.51 74.44 C 41.5 72.9 40.29 70.84 40.36 67.71 C 40.56 63.23 42.69 60 46.59 60.61 Z"></path>
+    <path id="inland-people-u4" d="M 113.41 61.11 C 117.31 60.5 119.44 63.73 119.64 68.21 C 119.71 71.34 118.5 73.4 118.49 74.94 C 122.25 75.45 127.57 77.41 130.36 83.18 C 132.11 87.32 135.05 103.87 147.45 186.1 L 119.66 190.5 C 106.04 108.46 103.72 91.82 104.1 87.34 C 104.98 80.99 109.43 77.48 112.85 75.83 C 112.36 74.38 110.58 72.79 109.68 69.78 C 108.49 65.47 109.51 61.73 113.41 61.11 Z"></path>
+    <path id="inland-people-u5" d="M 35.17 75.62 C 39.35 76.28 40.44 80.28 39.16 84.91 C 38.2 88.13 36.29 89.83 35.77 91.39 C 39.88 93.23 44.99 97.04 46.06 103.86 C 46.54 108.68 44.08 126.51 29.44 214.4 L -2.27 209.38 C 10.97 121.27 14.14 103.55 16.09 99.12 C 19.21 92.96 25.25 90.91 29.72 90.43 C 29.71 88.79 28.42 86.58 28.5 83.22 C 28.71 78.43 30.99 74.96 35.17 75.62 Z"></path>
+    <path id="inland-people-u6" d="M 124.83 75.12 C 129.01 74.46 131.29 77.93 131.5 82.72 C 131.58 86.08 130.29 88.29 130.28 89.93 C 134.75 90.41 140.79 92.46 143.91 98.62 C 145.86 103.05 149.03 120.77 162.27 208.88 L 130.56 213.9 C 115.92 126.01 113.46 108.18 113.94 103.36 C 115.01 96.54 120.12 92.73 124.23 90.89 C 123.71 89.33 121.8 87.63 120.84 84.41 C 119.56 79.78 120.65 75.78 124.83 75.12 Z"></path>
+    <path id="inland-people-u7" d="M 80 98.2 C 84.14 98.2 85.81 101.89 85.28 106.56 C 84.84 109.81 83.26 111.75 82.99 113.33 C 86.95 114.48 92.24 117.38 94.23 123.8 C 95.39 128.38 95.72 145.98 95.06 233.1 L 64.94 233.1 C 64.28 145.98 64.61 128.38 65.77 123.8 C 67.76 117.38 73.05 114.48 77.01 113.33 C 76.74 111.75 75.16 109.81 74.72 106.56 C 74.19 101.89 75.86 98.2 80 98.2 Z"></path>
+    <path id="inland-people-u8" d="M 66.87 111.37 C 70.91 111.58 72.35 115.28 71.6 119.8 C 71 122.96 69.36 124.76 69.02 126.3 C 72.82 127.62 77.84 130.72 79.45 137.09 C 80.35 141.62 79.77 158.81 74.67 243.8 L 45.28 242.26 C 49.09 157.2 50.31 140.04 51.68 135.64 C 53.94 129.47 59.26 126.9 63.18 125.99 C 63 124.43 61.56 122.46 61.29 119.26 C 61.02 114.68 62.84 111.16 66.87 111.37 Z"></path>
+    <path id="inland-people-u9" d="M 93.13 110.87 C 97.16 110.66 98.98 114.18 98.71 118.76 C 98.44 121.96 97 123.93 96.82 125.49 C 100.74 126.4 106.06 128.97 108.32 135.14 C 109.69 139.54 110.91 156.7 114.72 241.76 L 85.33 243.3 C 80.23 158.31 79.65 141.12 80.55 136.59 C 82.16 130.22 87.18 127.12 90.98 125.8 C 90.64 124.26 89 122.46 88.4 119.3 C 87.65 114.78 89.09 111.08 93.13 110.87 Z"></path>
+    <path id="inland-people-u10" d="M 80 119.86 C 84.04 119.86 85.68 123.47 85.16 128.03 C 84.73 131.21 83.18 133.11 82.92 134.65 C 86.79 135.77 91.96 138.61 93.9 144.89 C 95.04 149.36 95.36 166.56 94.71 251.7 L 65.29 251.7 C 64.64 166.56 64.96 149.36 66.1 144.89 C 68.04 138.61 73.21 135.77 77.08 134.65 C 76.82 133.11 75.27 131.21 74.84 128.03 C 74.32 123.47 75.96 119.86 80 119.86 Z"></path>
+    <mask id="inland-people-m0">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u1" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u2" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u3" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u4" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u5" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u6" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u7" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u8" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m1">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u2" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u3" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u4" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u5" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u6" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u7" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u8" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m2">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u3" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u4" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u5" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u6" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u7" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u8" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m3">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u4" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u5" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u6" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u7" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u8" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m4">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u5" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u6" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u7" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u8" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m5">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u6" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u7" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u8" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m6">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u7" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u8" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m7">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u8" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m8">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u9" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m9">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-u10" fill="black" stroke="black" stroke-width="4.1" stroke-linejoin="round"></use>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+    <mask id="inland-people-m10">
+      <rect width="160" height="160" fill="white"></rect>
+      <use href="#inland-people-char" fill="black" stroke="black" stroke-width="9.4" stroke-linejoin="round"></use>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#inland-people-clip)" fill="currentColor">
+    <use href="#inland-people-u0" mask="url(#inland-people-m0)"></use>
+    <use href="#inland-people-u1" mask="url(#inland-people-m1)"></use>
+    <use href="#inland-people-u2" mask="url(#inland-people-m2)"></use>
+    <use href="#inland-people-u3" mask="url(#inland-people-m3)"></use>
+    <use href="#inland-people-u4" mask="url(#inland-people-m4)"></use>
+    <use href="#inland-people-u5" mask="url(#inland-people-m5)"></use>
+    <use href="#inland-people-u6" mask="url(#inland-people-m6)"></use>
+    <use href="#inland-people-u7" mask="url(#inland-people-m7)"></use>
+    <use href="#inland-people-u8" mask="url(#inland-people-m8)"></use>
+    <use href="#inland-people-u9" mask="url(#inland-people-m9)"></use>
+    <use href="#inland-people-u10" mask="url(#inland-people-m10)"></use>
+    <use href="#inland-people-char"></use>
+  </g>
+</svg>

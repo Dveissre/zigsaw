@@ -2,6 +2,7 @@ import type { SaveStorage } from "./save";
 
 export const TRIAL_ADVANCEMENT_MAX = 7;
 export const TRIAL_ADVANCEMENT_AVAILABLE_MAX = 4;
+export const TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX = 5;
 export const TRIAL_PROGRESS_STORAGE_KEY =
   "zigsaw.trial.progress.v1";
 
@@ -101,11 +102,12 @@ export function writeTrialProgress(
 export class TrialProgressStore {
   constructor(
     private readonly storage: SaveStorage = localStorage,
+    private readonly availableMax = TRIAL_ADVANCEMENT_AVAILABLE_MAX,
   ) {}
 
   maxUnlocked(): number {
     return Math.min(
-      TRIAL_ADVANCEMENT_AVAILABLE_MAX,
+      this.availableMax,
       readTrialProgress(this.storage)
         .highestCleared + 1,
     );
@@ -115,7 +117,7 @@ export class TrialProgressStore {
     return (
       Number.isInteger(level) &&
       level >= 0 &&
-      level <= TRIAL_ADVANCEMENT_AVAILABLE_MAX &&
+      level <= this.availableMax &&
       level <=
         readTrialProgress(this.storage)
           .highestCleared
@@ -137,7 +139,7 @@ export class TrialProgressStore {
     if (
       !Number.isInteger(level) ||
       level < 0 ||
-      level > TRIAL_ADVANCEMENT_AVAILABLE_MAX ||
+      level > this.availableMax ||
       level > this.maxUnlocked()
     ) {
       return this.maxUnlocked();

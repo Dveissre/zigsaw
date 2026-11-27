@@ -2,6 +2,7 @@ import type { Level } from "./data";
 
 export type TrialRulePromptMode =
   | "answer-components"
+  | "apophasis-components"
   | "assonance-components"
   | "dissonance-components"
   | "displayed-cards"
@@ -83,6 +84,7 @@ export type TrialCardPolicySource =
 export interface TrialCardsPolicy {
   sources: TrialCardPolicySource[];
   display:
+    | "apophasis"
     | "component"
     | "compound"
     | "quantity"
@@ -92,6 +94,7 @@ export interface TrialCardsPolicy {
   quantity?: boolean;
   obscureAfterMs?: number;
   obscureCount?: number | "all";
+  obscureAlternatingIntervalMs?: number;
   decoyMode?: "separate" | "attached";
   decoyCount?: number;
   decoyComponents?: string[];
@@ -123,6 +126,7 @@ export interface TrialRuleDefinition {
   stars: number;
   icon: string;
   allowSkip?: boolean;
+  previewOnly?: boolean;
   family?: TrialRuleFamily;
   timing: TrialRuleTiming;
   selection: TrialRuleSelection;
@@ -183,10 +187,18 @@ export function sortTrialRulesByStars(
 export function chooseTrialStageRuleIds(
   rulesData: TrialRulesData,
   random: () => number,
+  options: {
+    testPreview?: boolean;
+    allowRule?: (rule: TrialRuleDefinition) => boolean;
+  } = {},
 ): string[] {
   const used = new Set<string>();
   const rules = sortTrialRulesByStars(
-    Object.values(rulesData.rules),
+    Object.values(rulesData.rules).filter(
+      (rule) =>
+        (Boolean(options.testPreview) || !rule.previewOnly) &&
+        (!options.allowRule || options.allowRule(rule)),
+    ),
   );
   return rulesData.stageStars.map((stars) => {
     const star =
@@ -302,6 +314,7 @@ function validatePolicy(
       !isRecord(prompt[kind]) ||
       ![
         "answer-components",
+        "apophasis-components",
         "assonance-components",
         "dissonance-components",
         "displayed-cards",
@@ -353,6 +366,7 @@ function validatePolicy(
         ),
       ) ||
       ![
+        "apophasis",
         "component",
         "compound",
         "quantity",
@@ -382,6 +396,17 @@ function validatePolicy(
     ) {
       throw new Error(
         `data/trial-rules.json: ${ruleId}.policy.cards.${kind}.obscureCount is invalid`,
+      );
+    }
+    if (
+      cards[kind].obscureAlternatingIntervalMs !== undefined &&
+      (!isFiniteNumber(
+        cards[kind].obscureAlternatingIntervalMs,
+      ) ||
+        cards[kind].obscureAlternatingIntervalMs <= 0)
+    ) {
+      throw new Error(
+        `data/trial-rules.json: ${ruleId}.policy.cards.${kind}.obscureAlternatingIntervalMs is invalid`,
       );
     }
     if (
@@ -456,7 +481,9 @@ function validateRule(
     typeof value.stars !== "number" ||
     typeof value.icon !== "string" ||
     (value.allowSkip !== undefined &&
-      typeof value.allowSkip !== "boolean")
+      typeof value.allowSkip !== "boolean") ||
+    (value.previewOnly !== undefined &&
+      typeof value.previewOnly !== "boolean")
   ) {
     throw new Error(
       `data/trial-rules.json: rule ${id} has invalid display data`,

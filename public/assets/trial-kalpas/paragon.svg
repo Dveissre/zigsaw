@@ -1,0 +1,25 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <clipPath id="paragon-clip">
+      <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z"></path>
+    </clipPath>
+    <circle id="paragon-disc" cx="80" cy="80" r="41.5"></circle>
+    <mask id="paragon-bg-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <circle cx="80" cy="80" r="46" fill="black"></circle>
+    </mask>
+    <mask id="paragon-disc-mask">
+      <rect width="160" height="160" fill="white"></rect>
+      <circle cx="80" cy="80" r="15.5" fill="black"></circle>
+      <path d="M 66.18 55.07 A 28.5 28.5 0 0 1 93.82 55.07" fill="none" stroke="black" stroke-width="3.2"></path>
+      <path d="M 104.93 66.18 A 28.5 28.5 0 0 1 104.93 93.82" fill="none" stroke="black" stroke-width="3.2"></path>
+      <path d="M 93.82 104.93 A 28.5 28.5 0 0 1 66.18 104.93" fill="none" stroke="black" stroke-width="3.2"></path>
+      <path d="M 55.07 93.82 A 28.5 28.5 0 0 1 55.07 66.18" fill="none" stroke="black" stroke-width="3.2"></path>
+    </mask>
+  </defs>
+  <path d="M 80 11 L 149 80 L 80 149 L 11 80 Z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"></path>
+  <g clip-path="url(#paragon-clip)">
+    <path d="M 80 20.5 L 139.5 80 L 80 139.5 L 20.5 80 Z" fill="currentColor" mask="url(#paragon-bg-mask)"></path>
+    <use href="#paragon-disc" fill="currentColor" mask="url(#paragon-disc-mask)"></use>
+  </g>
+</svg>
