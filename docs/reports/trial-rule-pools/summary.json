@@ -15,7 +15,7 @@
     "includeSupplementaryCharacters": true,
     "selectableCharacterRule": "任一拆法包含不可渲染部件时排除整字"
   },
-  "sourceHash": "c9923c72295f9148e907d9df64783927a33850dcb1f7b135d24f0a6adc36e298",
+  "sourceHash": "06fc33c52626d0c1d294f52563c03e094e7b92851e0807f38c8c939238726a94",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "eligible": {
     "characters": 6500,
@@ -31,17 +31,17 @@
     },
     {
       "部件数": 3,
-      "可出题汉字数": 2513,
+      "可出题汉字数": 2512,
       "一级字数": 1356,
-      "二级字数": 1157,
-      "拆法数": 2582
+      "二级字数": 1156,
+      "拆法数": 2581
     },
     {
       "部件数": 4,
-      "可出题汉字数": 1768,
+      "可出题汉字数": 1769,
       "一级字数": 825,
-      "二级字数": 943,
-      "拆法数": 1853
+      "二级字数": 944,
+      "拆法数": 1854
     },
     {
       "部件数": 5,
@@ -76,24 +76,24 @@
     "eligibility": "答案至少三部件，同一拆法中至少一对卡能直接组成另一个可渲染汉字，且预组后的 symbol ID 组合不对应答案的任何既有拆法",
     "characters": 4632,
     "decompositionWays": 5186,
-    "usablePairs": 1447,
-    "hintCharacters": 1568,
+    "usablePairs": 1446,
+    "hintCharacters": 1567,
     "byPartCount": [
       {
         "部件数": 3,
-        "可出题汉字数": 2311,
+        "可出题汉字数": 2310,
         "一级字数": 1230,
-        "二级字数": 1081,
-        "拆法数": 2363,
-        "可用提示对数": 1139,
-        "可用提示字数": 1249
+        "二级字数": 1080,
+        "拆法数": 2362,
+        "可用提示对数": 1138,
+        "可用提示字数": 1248
       },
       {
         "部件数": 4,
-        "可出题汉字数": 1553,
+        "可出题汉字数": 1554,
         "一级字数": 712,
-        "二级字数": 841,
-        "拆法数": 1622,
+        "二级字数": 842,
+        "拆法数": 1623,
         "可用提示对数": 891,
         "可用提示字数": 985
       },
@@ -154,8 +154,8 @@
     ]
   },
   "gestalt": {
-    "directPairSeeds": 5509,
-    "pairPoolsWithAnswers": 5509,
+    "directPairSeeds": 5507,
+    "pairPoolsWithAnswers": 5507,
     "excludedComponents": [
       "一",
       "丨",
@@ -173,11 +173,11 @@
       "冂",
       "口"
     ],
-    "pairsWithAtMostThreeAnswers": 4502,
+    "pairsWithAtMostThreeAnswers": 4500,
     "directlyComposablePairsExcluded": true,
     "byAnswerCount": {
-      "1": 3133,
-      "2": 907,
+      "1": 3132,
+      "2": 906,
       "3": 462
     },
     "example": {

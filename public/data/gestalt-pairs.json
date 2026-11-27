@@ -1,6 +1,6 @@
 {
   "format": "zigsaw-gestalt-pairs/1",
-  "sourceHash": "c9923c72295f9148e907d9df64783927a33850dcb1f7b135d24f0a6adc36e298",
+  "sourceHash": "06fc33c52626d0c1d294f52563c03e094e7b92851e0807f38c8c939238726a94",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "excludedComponents": [
     "一",
@@ -9941,18 +9941,6 @@
         {
           "char": "寒",
           "level": 1
-        }
-      ]
-    },
-    {
-      "components": [
-        50,
-        214
-      ],
-      "answers": [
-        {
-          "char": "赉",
-          "level": 2
         }
       ]
     },
@@ -25187,6 +25175,18 @@
     {
       "components": [
         140,
+        231
+      ],
+      "answers": [
+        {
+          "char": "粗",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "components": [
+        140,
         237
       ],
       "answers": [
@@ -28445,18 +28445,6 @@
         {
           "char": "撼",
           "level": 1
-        }
-      ]
-    },
-    {
-      "components": [
-        165,
-        231
-      ],
-      "answers": [
-        {
-          "char": "揸",
-          "level": 2
         }
       ]
     },
@@ -48077,22 +48065,6 @@
         {
           "char": "想",
           "level": 1
-        }
-      ]
-    },
-    {
-      "components": [
-        140,
-        231
-      ],
-      "answers": [
-        {
-          "char": "粗",
-          "level": 1
-        },
-        {
-          "char": "揸",
-          "level": 2
         }
       ]
     },
