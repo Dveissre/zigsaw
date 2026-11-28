@@ -41,6 +41,8 @@ describe("save archive", () => {
       "zigsaw.cris.v1",
       "314159265358979323846",
     );
+    source.setItem("zigsaw.prism.v1", "7");
+    source.setItem("zigsaw.redeemed.v1", '["PERNOCTATED"]');
     source.setItem(
       "zigsaw.trial.progress.v1",
       '{"version":1,"highestCleared":2,"perfectMask":1}',
@@ -61,6 +63,8 @@ describe("save archive", () => {
     expect(payload.data["zigsaw.cris.v1"]).toBe(
       "314159265358979323846",
     );
+    expect(payload.data["zigsaw.prism.v1"]).toBe("7");
+    expect(payload.data["zigsaw.redeemed.v1"]).toBe('["PERNOCTATED"]');
     expect(payload.data["zigsaw.trial.progress.v1"]).toBe(
       '{"version":1,"highestCleared":2,"perfectMask":1}',
     );

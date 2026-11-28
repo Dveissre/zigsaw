@@ -275,6 +275,22 @@ input:focus-visible {
   stroke: none;
 }
 
+.prism-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.prism-icon-core {
+  fill: currentColor;
+  stroke: none;
+}
+
 .corner-icon-button {
   display: grid;
   width: 46px;
@@ -3039,7 +3055,6 @@ input:focus-visible {
   margin-top: clamp(34px, 6.5vh, 58px);
 }
 
-.trial-intro-surface.has-kalpa .trial-stage-heading,
 .trial-intro-surface.has-debug-rule .trial-stage-heading {
   margin-top: clamp(18px, 3.2vh, 34px);
 }
@@ -3072,26 +3087,29 @@ input:focus-visible {
   align-items: center;
   gap: 18px;
   width: min(100%, 620px);
-  margin-top: clamp(42px, 8vh, 72px);
-  padding: 18px 24px;
+  margin-top: clamp(46px, 8.2vh, 76px);
+  padding: 24px 24px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
   text-align: left;
 }
 
-.trial-intro-surface.has-kalpa .trial-rule-card,
+.trial-intro-surface.has-kalpa:not(.has-debug-rule) .trial-rule-card {
+  margin-top: clamp(38px, 6.8vh, 64px);
+}
+
 .trial-intro-surface.has-debug-rule .trial-rule-card {
   margin-top: clamp(18px, 3vh, 32px);
 }
 
 .trial-rule-card.has-kalpa {
   gap: 10px 18px;
-  padding: 15px 22px;
+  padding: 24px 24px 16px;
 }
 
 .trial-rule-card.has-dual-kalpa {
-  gap: 8px 18px;
-  padding: 12px 22px;
+  gap: 9px 18px;
+  padding: 22px 24px 15px;
 }
 
 .trial-intro-surface.has-kalpa.has-debug-rule .trial-rule-card {
@@ -3412,18 +3430,31 @@ input:focus-visible {
   grid-template-columns: 78px minmax(0, 1fr);
   align-items: center;
   gap: 18px;
-  margin-top: 0;
-  padding-top: 8px;
+  margin-top: 10px;
+  padding-top: 11px;
   border-top: 1px solid var(--line);
 }
 
 .trial-rule-card.has-dual-kalpa .trial-rule-kalpa {
-  padding-top: 7px;
+  margin-top: 10px;
+  padding-top: 10px;
 }
 
 .trial-rule-card.has-dual-kalpa .trial-rule-kalpa + .trial-rule-kalpa {
-  padding-top: 7px;
+  margin-top: 0;
+  padding-top: 9px;
   border-top-style: dashed;
+}
+
+.trial-intro-surface.has-debug-rule .trial-rule-kalpa {
+  margin-top: 0;
+  padding-top: 8px;
+}
+
+.trial-intro-surface.has-debug-rule .trial-rule-card.has-dual-kalpa .trial-rule-kalpa,
+.trial-intro-surface.has-debug-rule .trial-rule-card.has-dual-kalpa .trial-rule-kalpa + .trial-rule-kalpa {
+  margin-top: 0;
+  padding-top: 7px;
 }
 
 .trial-rule-kalpa-copy {
@@ -3602,6 +3633,7 @@ input:focus-visible {
   width: clamp(146px, 21vh, 182px);
   height: clamp(146px, 21vh, 182px);
   place-items: center;
+  filter: drop-shadow(0 6px 14px rgba(32, 35, 31, 0.1));
   animation: trial-kalpa-seal-in 540ms
     cubic-bezier(0.18, 0.82, 0.24, 1) 80ms both;
 }
@@ -3612,13 +3644,37 @@ input:focus-visible {
 }
 
 .trial-kalpa-emblem img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  opacity: 0.88;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.trial-kalpa-emblem-ink {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    135deg,
+    #1e211d 0%,
+    #2d2824 50%,
+    #512722 82%,
+    #732d26 100%
+  );
+  -webkit-mask-image: var(--kalpa-icon-mask);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-image: var(--kalpa-icon-mask);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  opacity: 0.9;
   mix-blend-mode: multiply;
-  filter: drop-shadow(0 6px 14px rgba(32, 35, 31, 0.1));
 }
 
 .trial-kalpa-name-wrap {
@@ -3817,10 +3873,9 @@ input:focus-visible {
   align-items: stretch;
   justify-content: center;
   gap: 9px;
-  margin-top: clamp(24px, 4.5vh, 40px);
+  margin-top: clamp(28px, 4.8vh, 42px);
 }
 
-.trial-intro-surface.has-kalpa .trial-intro-actions,
 .trial-intro-surface.has-debug-rule .trial-intro-actions {
   margin-top: clamp(16px, 2.8vh, 26px);
 }
@@ -4451,7 +4506,28 @@ input:focus-visible {
   user-select: none;
 }
 
+.trial-result-slit::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -20px;
+  right: calc(-20px + 0.04em);
+  z-index: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(161, 55, 48, 0) 0%,
+    rgba(161, 55, 48, 0.14) 14%,
+    rgba(161, 55, 48, 0.18) 50%,
+    rgba(161, 55, 48, 0.14) 86%,
+    rgba(161, 55, 48, 0) 100%
+  );
+  pointer-events: none;
+}
+
 .trial-result-slit-inner {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4502,6 +4578,28 @@ input:focus-visible {
 
 .trial-result-cris strong {
   color: var(--accent);
+  font-family: var(--display-font-family);
+  font-size: 14px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.trial-result-prism {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  color: var(--ex-purple);
+}
+
+.trial-result-prism .prism-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--ex-purple);
+}
+
+.trial-result-prism strong {
+  color: var(--ex-purple);
   font-family: var(--display-font-family);
   font-size: 14px;
   line-height: 1;
@@ -5478,6 +5576,121 @@ input:focus-visible {
 .save-code-actions button:disabled {
   cursor: wait;
   opacity: 0.55;
+}
+
+.redeem-code-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 8px 8px 0 rgba(32, 35, 31, 0.18);
+}
+
+.redeem-code-dialog[open] {
+  animation: char-detail-in 160ms ease-out both;
+}
+
+.redeem-code-dialog::backdrop {
+  background: rgba(32, 35, 31, 0.52);
+  animation: char-detail-backdrop-in 150ms ease-out both;
+}
+
+.redeem-code-panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.redeem-code-content {
+  display: grid;
+  gap: 10px;
+  padding: 18px 22px 22px;
+}
+
+.redeem-code-content input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  outline: 0;
+  color: var(--ink);
+  background: #faf9f4;
+  font-family:
+    ui-monospace,
+    "Cascadia Mono",
+    "SFMono-Regular",
+    Consolas,
+    monospace;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.redeem-code-content input:focus {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.redeem-code-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 20px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.redeem-code-status[data-state="success"] {
+  color: var(--ink);
+}
+
+.redeem-code-status[data-state="error"] {
+  color: var(--accent);
+}
+
+.redeem-reward-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.redeem-reward-token strong {
+  font-weight: 600;
+  line-height: 1;
+}
+
+.redeem-reward-token.is-cris .cris-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+
+.redeem-reward-token.is-prism .prism-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--ex-purple);
+}
+
+.redeem-code-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.redeem-code-actions .primary-action {
+  min-height: 42px;
+  border: 1px solid var(--accent);
+  color: var(--surface);
+  background: var(--accent);
+}
+
+.redeem-code-actions .primary-action:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 82%, var(--ink));
 }
 
 .play-actions button:not(.primary-action):hover,
@@ -9550,16 +9763,22 @@ input:focus-visible {
   .trial-rule-card {
     grid-template-columns: 68px minmax(0, 1fr);
     gap: 12px;
-    margin-top: clamp(34px, 7vh, 54px);
-    padding: 14px 16px;
+    margin-top: clamp(38px, 7.5vh, 58px);
+    padding: 18px 16px;
   }
 
-  .trial-intro-surface.has-kalpa .trial-stage-heading,
+  .trial-rule-card.has-kalpa {
+    padding: 18px 16px 14px;
+  }
+
+  .trial-intro-surface.has-kalpa:not(.has-debug-rule) .trial-rule-card {
+    margin-top: clamp(30px, 5.8vh, 46px);
+  }
+
   .trial-intro-surface.has-debug-rule .trial-stage-heading {
     margin-top: clamp(14px, 3vh, 24px);
   }
 
-  .trial-intro-surface.has-kalpa .trial-rule-card,
   .trial-intro-surface.has-debug-rule .trial-rule-card {
     margin-top: clamp(14px, 3vh, 24px);
   }
@@ -9745,6 +9964,11 @@ input:focus-visible {
   .trial-result-slit {
     left: -3px;
     right: -3px;
+  }
+
+  .trial-result-slit::before {
+    left: -13px;
+    right: calc(-13px + 0.03em);
   }
 
   .trial-result-slit-inner {
@@ -10011,6 +10235,15 @@ input:focus-visible {
 
   .save-code-status-row p {
     text-align: left;
+  }
+
+  .redeem-code-dialog {
+    width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+
+  .redeem-code-content {
+    padding: 14px 17px 17px;
   }
 
   .git-setting-link {

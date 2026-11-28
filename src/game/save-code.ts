@@ -3,6 +3,11 @@ import type {
   GameData,
   Level,
 } from "./data";
+import { PRISM_STORAGE_KEY } from "./prism";
+import {
+  REDEEMED_CODES_STORAGE_KEY,
+  readRedeemedCodes,
+} from "./redeem";
 import {
   applySaveArchive,
   type SaveStorage,
@@ -14,13 +19,14 @@ import {
 } from "./trial-progress";
 
 const CODE_PREFIX = "ZSC1.";
-const PAYLOAD_VERSION = 3;
+const PAYLOAD_VERSION = 5;
 const MIN_PAYLOAD_VERSION = 1;
 const MAX_CODE_LENGTH = 1_000_000;
 const MAX_CHARACTERS = 20_000;
 const MAX_COMPONENTS = 20_000;
 const MAX_RECORDS = 5_000;
 const MAX_TRIAL_CHARS = 100;
+const MAX_REDEEMED_CODES = 500;
 const ENCRYPTION_SALT = "zigsaw.save.encryption.v1";
 
 type ChallengeRecord = {
@@ -61,6 +67,8 @@ export interface CompactSaveState {
   directComponents: number[];
   records: CompactSaveRecord[];
   cris: number;
+  prism: number;
+  redeemedCodes: string[];
   trialRecentLongChars: string[];
   trialHighestCleared: number;
   trialPerfectMask: number;
@@ -403,6 +411,8 @@ export function readCompactSaveState(
     ...collection,
     records: readRecords(storage),
     cris: integer(storage.getItem("zigsaw.cris.v1")),
+    prism: integer(storage.getItem(PRISM_STORAGE_KEY)),
+    redeemedCodes: readRedeemedCodes(storage),
     trialRecentLongChars: readTrialRecentChars(storage),
     trialHighestCleared: readTrialProgress(storage)
       .highestCleared,
@@ -545,6 +555,18 @@ function encodePayload(
   );
   const perfectMaskMax = (1 << (TRIAL_ADVANCEMENT_MAX + 1)) - 1;
   writer.uvarint(state.trialPerfectMask & perfectMaskMax);
+  writer.uvarint(integer(state.prism));
+  const redeemedCodes = [
+    ...new Set(
+      state.redeemedCodes
+        .map((code) => code.trim())
+        .filter((code) => code.length > 0),
+    ),
+  ].slice(0, MAX_REDEEMED_CODES);
+  writer.uvarint(redeemedCodes.length);
+  for (const code of redeemedCodes) {
+    writer.text(code);
+  }
   const result = new Uint8Array(
     new ArrayBuffer(writer.bytes.length),
   );
@@ -617,6 +639,17 @@ function decodePayload(bytes: Uint8Array): CompactSaveState {
   if (trialPerfectMask > perfectMaskMax) {
     throw new Error("存档码包含无效的完美通关记录");
   }
+  const prism = version >= 4 ? reader.uvarint() : 0;
+  let redeemedCodes: string[] = [];
+  if (version >= 5) {
+    const redeemedCount = reader.uvarint();
+    if (redeemedCount > MAX_REDEEMED_CODES) {
+      throw new Error("存档码包含过多兑换记录");
+    }
+    redeemedCodes = Array.from({ length: redeemedCount }, () =>
+      reader.text(),
+    );
+  }
   if (reader.remaining !== 0) {
     throw new Error("存档码包含无法识别的尾部数据");
   }
@@ -626,6 +659,8 @@ function decodePayload(bytes: Uint8Array): CompactSaveState {
     directComponents,
     records,
     cris,
+    prism,
+    redeemedCodes,
     trialRecentLongChars,
     trialHighestCleared,
     trialPerfectMask,
@@ -773,11 +808,18 @@ export function applyCompactSaveState(
     "zigsaw.collection.v2": JSON.stringify(collection),
     "zigsaw.records.v1": JSON.stringify(records),
     "zigsaw.cris.v1": String(integer(state.cris)),
+    [PRISM_STORAGE_KEY]: String(integer(state.prism)),
   };
+  if (state.redeemedCodes.length > 0) {
+    archiveData[REDEEMED_CODES_STORAGE_KEY] = JSON.stringify(
+      state.redeemedCodes,
+    );
+  }
   if (state.trialRecentLongChars.length > 0) {
     archiveData["zigsaw.trial.inspissation.recentLongChars"] =
       JSON.stringify(state.trialRecentLongChars);
   }
+  const perfectMaskMax = (1 << (TRIAL_ADVANCEMENT_MAX + 1)) - 1;
   archiveData[TRIAL_PROGRESS_STORAGE_KEY] =
     JSON.stringify({
       version: 1,
@@ -789,7 +831,7 @@ export function applyCompactSaveState(
         ),
       ),
       perfectMask:
-        state.trialPerfectMask & 0xff,
+        state.trialPerfectMask & perfectMaskMax,
     });
   applySaveArchive(
     {

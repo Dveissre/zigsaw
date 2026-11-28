@@ -384,6 +384,7 @@ export interface TrialResultState {
   correctCount: number;
   averageQuestionSeconds: number;
   crisEarned: number;
+  prismEarned: number;
   unlockedAdvancement?: number;
   thresholdSatisfied?: boolean;
 }
@@ -606,7 +607,7 @@ export function hallraumComponentDiversityWeight(
   return 0.05;
 }
 
-const TRIAL_CRIS_BASE_REWARDS = [100, 150, 180, 220, 280, 350, 430, 520, 620, 620];
+const TRIAL_CRIS_BASE_REWARDS = [100, 150, 180, 220, 280, 320, 360, 400, 450, 450];
 const TRIAL_CRIS_PROGRESS_FACTORS = [
   0,
   0,
@@ -8717,6 +8718,7 @@ export class TrialSession {
             1000 /
             this.timedQuestionCount,
       crisEarned,
+      prismEarned: 0,
     };
     this.emit();
   }

@@ -12,6 +12,11 @@ import {
 } from "./game/data";
 import { CollectionStore } from "./game/collection";
 import { CrisStore } from "./game/cris";
+import {
+  calculateTrialPrismReward,
+  PrismStore,
+} from "./game/prism";
+import { RedeemStore, type RedeemReward } from "./game/redeem";
 import { CharDetailStore } from "./game/details";
 import {
   bestStandardChallengeScore,
@@ -62,7 +67,7 @@ import {
 import {
   TRIAL_ADVANCEMENT_AVAILABLE_MAX,
   TRIAL_ADVANCEMENT_MAX,
-  TRIAL_DEBUG_ADVANCEMENT_AVAILABLE_MAX,
+  TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
   TrialProgressStore,
 } from "./game/trial-progress";
 import {
@@ -94,6 +99,7 @@ import { CharDetailView } from "./ui/char-detail";
 import {
   crisBalanceMarkup,
   crisIconMarkup,
+  prismIconMarkup,
 } from "./ui/cris";
 import {
   isDebugUnlocked,
@@ -124,8 +130,8 @@ const root: HTMLDivElement = rootElement;
 const experimentalPlay = root.hasAttribute("data-experimental-play");
 const previewTestPage = root.hasAttribute("data-preview-test");
 function currentTrialAdvancementAvailableMax(): number {
-  return advancedSettingsOpen
-    ? TRIAL_DEBUG_ADVANCEMENT_AVAILABLE_MAX
+  return previewTestPage
+    ? TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX
     : TRIAL_ADVANCEMENT_AVAILABLE_MAX;
 }
 const appBaseUrl = root.dataset.appBase
@@ -215,10 +221,12 @@ const DIFFICULTY_NOTES: Record<
 
 const records = new LocalRecordStore();
 const cris = new CrisStore();
+const prism = new PrismStore();
+const redeemStore = new RedeemStore(localStorage, cris, prism);
 const collection = new CollectionStore();
 const trialProgress = new TrialProgressStore(
   localStorage,
-  TRIAL_DEBUG_ADVANCEMENT_AVAILABLE_MAX,
+  currentTrialAdvancementAvailableMax(),
 );
 const charDetails = new CharDetailStore(appBaseUrl);
 const tutorialDialog = createTutorialDialog(appBaseUrl);
@@ -442,6 +450,12 @@ function shell(
               </div>
               <button class="save-code-open-button" type="button" data-save-code-open aria-haspopup="dialog">打开</button>
             </div>
+            <div class="game-setting-row redeem-code-setting-row">
+              <div class="game-setting-copy">
+                <strong>兑换码</strong>
+              </div>
+              <button class="save-code-open-button" type="button" data-redeem-code-open aria-haspopup="dialog">打开</button>
+            </div>
             <a class="git-setting-link" href="https://github.com/Dveissre/zigsaw" target="_blank" rel="noreferrer">
               <span>Git页</span>
               <span>github.com/Dveissre/zigsaw ↗</span>
@@ -495,6 +509,28 @@ function shell(
             <button type="button" data-save-code-cancel>取消</button>
             <button class="primary-action" type="button" data-save-code-confirm>覆盖存档</button>
           </div>
+        </article>
+      </dialog>
+      <dialog class="redeem-code-dialog" data-redeem-code-dialog aria-labelledby="redeem-code-title">
+        <article class="redeem-code-panel">
+          <header class="save-code-header">
+            <div>
+              <div class="game-settings-kicker">REDEEM CODE</div>
+              <h2 id="redeem-code-title">兑换码</h2>
+            </div>
+            <button class="char-detail-close game-settings-close" type="button" data-redeem-code-close aria-label="关闭兑换码">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 4 20 20M20 4 4 20"></path>
+              </svg>
+            </button>
+          </header>
+          <form class="redeem-code-content" data-redeem-code-form novalidate>
+            <input type="text" data-redeem-code-input autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="兑换码">
+            <p class="redeem-code-status" data-redeem-code-status aria-live="polite"></p>
+            <div class="redeem-code-actions">
+              <button class="primary-action" type="submit" data-redeem-code-submit>兑换</button>
+            </div>
+          </form>
         </article>
       </dialog>
     </div>
@@ -1133,6 +1169,117 @@ function wireSaveCodeControls(settingsDialog: HTMLDialogElement): void {
     });
 }
 
+function setRedeemCodeStatus(
+  dialog: HTMLDialogElement,
+  message: string,
+  state: "idle" | "success" | "error" = "idle",
+): void {
+  const status = dialog.querySelector<HTMLElement>(
+    "[data-redeem-code-status]",
+  );
+  if (!status) {
+    return;
+  }
+  status.textContent = message;
+  status.dataset.state = state;
+}
+
+function redeemRewardStatusMarkup(reward: RedeemReward): string {
+  const tokens: string[] = [];
+  if (reward.cris && reward.cris > 0) {
+    tokens.push(
+      `<span class="redeem-reward-token is-cris" aria-label="${reward.cris} 分光水晶">${crisIconMarkup()}<strong>${reward.cris}</strong></span>`,
+    );
+  }
+  if (reward.prism && reward.prism > 0) {
+    tokens.push(
+      `<span class="redeem-reward-token is-prism" aria-label="${reward.prism} 聚光棱镜">${prismIconMarkup()}<strong>${reward.prism}</strong></span>`,
+    );
+  }
+  return `<span>兑换成功：获得</span>${tokens.join('<span class="redeem-reward-sep">、</span>')}`;
+}
+
+function setRedeemCodeSuccess(
+  dialog: HTMLDialogElement,
+  reward: RedeemReward,
+): void {
+  const status = dialog.querySelector<HTMLElement>(
+    "[data-redeem-code-status]",
+  );
+  if (!status) {
+    return;
+  }
+  status.innerHTML = redeemRewardStatusMarkup(reward);
+  status.dataset.state = "success";
+}
+
+function wireRedeemCodeControls(
+  settingsDialog: HTMLDialogElement,
+): void {
+  const openButton = settingsDialog.querySelector<HTMLButtonElement>(
+    "[data-redeem-code-open]",
+  );
+  const dialog = document.querySelector<HTMLDialogElement>(
+    "[data-redeem-code-dialog]",
+  );
+  if (!openButton || !dialog) {
+    return;
+  }
+
+  const form = dialog.querySelector<HTMLFormElement>(
+    "[data-redeem-code-form]",
+  );
+  const input = dialog.querySelector<HTMLInputElement>(
+    "[data-redeem-code-input]",
+  );
+  if (!form || !input) {
+    return;
+  }
+
+  const reset = (): void => {
+    input.value = "";
+    setRedeemCodeStatus(dialog, "");
+  };
+
+  openButton.addEventListener("click", () => {
+    if (dialog.open) {
+      return;
+    }
+    reset();
+    dialog.showModal();
+    input.focus();
+  });
+
+  dialog
+    .querySelector<HTMLButtonElement>("[data-redeem-code-close]")
+    ?.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) {
+      dialog.close();
+    }
+  });
+
+  input.addEventListener("input", () => {
+    setRedeemCodeStatus(dialog, "");
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const result = redeemStore.redeem(input.value);
+    if (!result.ok) {
+      setRedeemCodeStatus(dialog, result.message, "error");
+      input.focus();
+      return;
+    }
+    input.value = "";
+    setRedeemCodeSuccess(dialog, result.reward);
+    refreshCrisBalance();
+    if (!session && !trialSession) {
+      updateStartAvailability();
+    }
+  });
+}
+
 function wireGameSettingsDialog(): void {
   const dialog =
     document.querySelector<HTMLDialogElement>(
@@ -1212,6 +1359,7 @@ function wireGameSettingsDialog(): void {
     });
   wireSaveControls(dialog);
   wireSaveCodeControls(dialog);
+  wireRedeemCodeControls(dialog);
 }
 
 document.addEventListener("click", (event) => {
@@ -1858,6 +2006,7 @@ function getTrialAdvancementAccess(
     scores,
     debugUnlocked: advancedSettingsOpen,
     availableMax: currentTrialAdvancementAvailableMax(),
+    hasAnyPerfect: trialProgress.hasAnyPerfect(),
   });
 }
 
@@ -2063,7 +2212,9 @@ function updateStartAvailability(): void {
     gateHint.hidden = !showGateHint;
     gateHint.textContent =
       showGateHint && access.requirement
-        ? `开放条件：挑战模式 · ${access.requirement.difficultyLabel} 通过 ${access.requirement.target} 题`
+        ? access.requirement.kind === "any-perfect"
+          ? `开放条件：${access.requirement.label}`
+          : `开放条件：挑战模式 · ${access.requirement.difficultyLabel} 通过 ${access.requirement.target} 题`
         : "";
   }
 
@@ -3378,6 +3529,7 @@ function renderTrialKalpaIntro(trial: TrialSession): void {
   const showDebug = hasTrialDebugAccess();
   const debugKalpaSelector =
     trialDebugKalpaSelectorMarkup(trial, kalpaIndex);
+  const activeKalpaIconUrl = trialKalpaIconUrl(activeKalpa);
   root.innerHTML = shell(
     `
       <main class="trial-kalpa-screen" data-trial-kalpa-screen="${escapeHtml(activeKalpa.id)}" data-trial-kalpa-step="${kalpaIndex + 1}/${kalpaTotal}">
@@ -3400,8 +3552,9 @@ function renderTrialKalpaIntro(trial: TrialSession): void {
               <rect x="48" y="48" width="144" height="144" fill="none" stroke="var(--accent)" stroke-opacity="0.17" stroke-width="0.9" transform="rotate(45 120 120)"></rect>
               <circle cx="120" cy="120" r="88" fill="none" stroke="currentColor" stroke-opacity="0.1" stroke-width="0.9"></circle>
             </svg>
-            <span class="trial-kalpa-emblem">
-              <img src="${escapeHtml(trialKalpaIconUrl(activeKalpa))}" alt="${escapeHtml(activeKalpa.name)}">
+            <span class="trial-kalpa-emblem" style="--kalpa-icon-mask:url(&quot;${escapeHtml(activeKalpaIconUrl)}&quot;)">
+              <img src="${escapeHtml(activeKalpaIconUrl)}" alt="${escapeHtml(activeKalpa.name)}">
+              <span class="trial-kalpa-emblem-ink" aria-hidden="true"></span>
             </span>
           </div>
           <div class="trial-kalpa-name-wrap">
@@ -5202,12 +5355,16 @@ function renderTrialResults(trial: TrialSession): void {
             <div class="result-score">${trialStageName(result.reachedStage)} · ${result.correctCount}题</div>
             <div class="trial-result-cris" aria-label="${
               result.crisEarned > 0
-                ? `获得分光水晶 ${result.crisEarned}`
+                ? `获得分光水晶 ${result.crisEarned}${result.prismEarned > 0 ? `，获得聚光棱镜 ${result.prismEarned}` : ""}`
                 : "本局未获得分光水晶"
             }">${crisIconMarkup()}${
               result.crisEarned > 0
                 ? `<strong>+${result.crisEarned}</strong>`
                 : "<span>无奖励</span>"
+            }${
+              result.prismEarned > 0
+                ? `<span class="trial-result-prism" data-trial-result-prism aria-label="获得聚光棱镜 ${result.prismEarned}">${prismIconMarkup()}<strong>+${result.prismEarned}</strong></span>`
+                : ""
             }${
               milestoneBadges
                 ? `<span class="trial-result-unlock">${milestoneBadges}</span>`
@@ -5448,10 +5605,21 @@ function startTrial(settings: GameSettings): void {
             trialProgress.completed(
               settings.trialAdvancement,
             );
+          const perfect = state.result.title === "知我梦中";
+          const prismEarned = calculateTrialPrismReward({
+            advancement: settings.trialAdvancement,
+            cleared: true,
+            perfect,
+            wasCompletedBefore: wasCompleted,
+          });
+          if (prismEarned > 0) {
+            prism.add(prismEarned);
+            state.result.prismEarned = prismEarned;
+          }
           const nextMaxUnlocked =
             trialProgress.recordCleared(
               settings.trialAdvancement,
-              state.result.title === "知我梦中",
+              perfect,
             );
           if (
             !accessBeforeClear.thresholdMet &&
@@ -5500,7 +5668,7 @@ function startTrial(settings: GameSettings): void {
     trialRuntimeData.wordAnswers,
     {
       testPreview: previewTestPage,
-      kalpaEnabled: previewTestPage || hasTrialDebugAccess(),
+      kalpaEnabled: previewTestPage,
     },
   );
   renderTrial(trialSession);

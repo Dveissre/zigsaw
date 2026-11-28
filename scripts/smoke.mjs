@@ -628,12 +628,16 @@ try {
     const saveCode = document
       .querySelector(".save-code-setting-row")
       ?.getBoundingClientRect();
+    const redeemCode = document
+      .querySelector(".redeem-code-setting-row")
+      ?.getBoundingClientRect();
     const git = document
       .querySelector(".git-setting-link")
       ?.getBoundingClientRect();
     return {
       saveTop: save?.top ?? -1,
       saveCodeTop: saveCode?.top ?? -1,
+      redeemCodeTop: redeemCode?.top ?? -1,
       gitTop: git?.top ?? -1,
       actionCount: document.querySelectorAll(
         ".save-setting-actions button",
@@ -641,7 +645,8 @@ try {
     };
   });
   assert.ok(saveSettingLayout.saveTop < saveSettingLayout.saveCodeTop);
-  assert.ok(saveSettingLayout.saveCodeTop < saveSettingLayout.gitTop);
+  assert.ok(saveSettingLayout.saveCodeTop < saveSettingLayout.redeemCodeTop);
+  assert.ok(saveSettingLayout.redeemCodeTop < saveSettingLayout.gitTop);
   assert.equal(saveSettingLayout.actionCount, 2);
   await page.locator("[data-save-code-open]").click();
   await page.locator("[data-save-code-dialog][open]").waitFor();
@@ -654,6 +659,84 @@ try {
     "导入",
   );
   await page.locator("[data-save-code-close]").click();
+  await page.locator("[data-redeem-code-open]").click();
+  await page.locator("[data-redeem-code-dialog][open]").waitFor();
+  assert.equal(
+    await page.locator("[data-redeem-code-input]").inputValue(),
+    "",
+  );
+  assert.equal(
+    await page.locator("[data-redeem-code-input]").getAttribute("placeholder"),
+    null,
+  );
+  await page.locator("[data-redeem-code-submit]").click();
+  assert.equal(
+    await page.locator("[data-redeem-code-status]").innerText(),
+    "请输入兑换码",
+  );
+  await page.locator("[data-redeem-code-input]").fill("INVALID_CODE");
+  await page.locator("[data-redeem-code-submit]").click();
+  assert.equal(
+    await page.locator("[data-redeem-code-status]").innerText(),
+    "兑换码无效",
+  );
+  const crisBeforeRedeem = Number(
+    (await page.locator(".corner-cris strong").innerText()).trim(),
+  );
+  await page.locator("[data-redeem-code-input]").fill("TEST_cris_100");
+  await page.locator("[data-redeem-code-submit]").click();
+  assert.match(
+    await page.locator("[data-redeem-code-status]").innerText(),
+    /兑换成功：获得\s*100/,
+  );
+  assert.equal(
+    await page.locator("[data-redeem-code-status] .redeem-reward-token.is-cris .cris-icon").count(),
+    1,
+  );
+  assert.equal(
+    Number((await page.locator(".corner-cris strong").innerText()).trim()),
+    crisBeforeRedeem + 100,
+  );
+  await page.locator("[data-redeem-code-input]").fill("TEST_cris_100");
+  await page.locator("[data-redeem-code-submit]").click();
+  assert.equal(
+    await page.locator("[data-redeem-code-status]").innerText(),
+    "该兑换码已兑换过",
+  );
+  await page.locator("[data-redeem-code-input]").fill("TEST_prism_1");
+  await page.locator("[data-redeem-code-submit]").click();
+  assert.match(
+    await page.locator("[data-redeem-code-status]").innerText(),
+    /兑换成功：获得\s*1/,
+  );
+  assert.equal(
+    await page.locator("[data-redeem-code-status] .redeem-reward-token.is-prism .prism-icon").count(),
+    1,
+  );
+  await page.locator("[data-redeem-code-input]").fill("PERNOCTATED");
+  await page.locator("[data-redeem-code-submit]").click();
+  assert.match(
+    await page.locator("[data-redeem-code-status]").innerText(),
+    /兑换成功：获得\s*1/,
+  );
+  assert.equal(
+    await page.locator("[data-redeem-code-status] .redeem-reward-token.is-prism .prism-icon").count(),
+    1,
+  );
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("zigsaw.prism.v1")),
+    "2",
+  );
+  await page.locator("[data-redeem-code-close]").click();
+  await page.evaluate((prevCris) => {
+    localStorage.setItem("zigsaw.cris.v1", String(prevCris));
+    localStorage.removeItem("zigsaw.prism.v1");
+    localStorage.removeItem("zigsaw.redeemed.v1");
+    const crisNode = document.querySelector(".corner-cris strong");
+    if (crisNode) {
+      crisNode.textContent = String(prevCris);
+    }
+  }, crisBeforeRedeem);
   const supplementarySetting = page.locator(".supplementary-setting");
   assert.equal(
     await supplementarySetting
@@ -1989,23 +2072,43 @@ try {
     await page.locator("[data-trial-base-rules-body]").isHidden(),
     true,
   );
-  for (const lockedAdv of ["5", "6", "7", "8", "9"]) {
-    await page.locator(`[data-trial-difficulty-value='${lockedAdv}']`).click();
+  for (const previewOpenAdv of [
+    ["5", "kalpa", "获得 1 项劫灰"],
+    ["6", "stageStars", "每幕的制限星级向前移动一幕"],
+    ["7", "timingModifier", "作答时间减少 15%"],
+    ["8", "kalpa", "获得 2 项劫灰"],
+  ]) {
+    const [adv, noteKey, expectedText] = previewOpenAdv;
+    await page.locator(`[data-trial-difficulty-value='${adv}']`).click();
     await page.waitForFunction(
       (expected) =>
         document.querySelector("[data-trial-difficulty]")?.dataset
           .activeTrialDifficulty === expected,
-      lockedAdv,
+      adv,
     );
     assert.equal(
-      await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
-      "尚未开放",
+      await page.locator(`[data-trial-advancement-note='${noteKey}']`).innerText(),
+      expectedText,
     );
     assert.equal(
-      await page.locator(".start-button[type='submit']").isDisabled(),
+      await page.locator("[data-trial-advancement-note='unavailable']").isHidden(),
       true,
     );
   }
+  await page.locator("[data-trial-difficulty-value='9']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "9",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+    "尚未开放",
+  );
+  assert.equal(
+    await page.locator(".start-button[type='submit']").isDisabled(),
+    true,
+  );
   await page.locator("[data-trial-difficulty-value='0']").click();
   await page.waitForFunction(
     () =>
@@ -2737,22 +2840,33 @@ try {
   await page.locator(".trial-result-screen").waitFor();
   assert.equal(await page.locator(".trial-result-kalpa").count(), 2);
 
-  // Main page `/` with debug unlocked can enter Advancements 5/6/7 while keeping previewOnly rules hidden.
+  // Main page `/` keeps Advancements 5..9 unavailable even with debug unlocked, and hides previewOnly rules.
   await page.goto(targetUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
-  await page.locator("[data-trial-difficulty-value='5']").click();
+  for (const lockedAdv of ["5", "6", "7", "8", "9"]) {
+    await page.locator(`[data-trial-difficulty-value='${lockedAdv}']`).click();
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector("[data-trial-difficulty]")?.dataset
+          .activeTrialDifficulty === expected,
+      lockedAdv,
+    );
+    assert.equal(
+      await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+      "尚未开放",
+    );
+    assert.equal(
+      await page.locator(".start-button[type='submit']").isDisabled(),
+      true,
+    );
+  }
+  await page.locator("[data-trial-difficulty-value='0']").click();
   await page.waitForFunction(
     () =>
       document.querySelector("[data-trial-difficulty]")?.dataset
-        .activeTrialDifficulty === "5",
-  );
-  assert.equal(
-    await page.locator("[data-trial-advancement-note='kalpa']").innerText(),
-    "获得 1 项劫灰",
+        .activeTrialDifficulty === "0",
   );
   await page.getByRole("button", { name: "开始", exact: true }).click();
-  await page.locator(".trial-kalpa-screen").waitFor();
-  await page.locator("[data-trial-kalpa-continue]").click();
   await page.locator(".trial-intro-surface").waitFor();
   if (!(await page.locator("[data-trial-rule-override]").isVisible())) {
     await page.getByRole("button", { name: /调试入口/ }).click();

@@ -7,6 +7,15 @@ export function crisIconMarkup(): string {
   `;
 }
 
+export function prismIconMarkup(): string {
+  return `
+    <svg class="prism-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3.3 21.1 19.1 2.9 19.1Z"></path>
+      <path class="prism-icon-core" d="M12 11.2 14.55 13.75 12 16.3 9.45 13.75Z"></path>
+    </svg>
+  `;
+}
+
 export function crisBalanceMarkup(
   total: number,
   editable: boolean,

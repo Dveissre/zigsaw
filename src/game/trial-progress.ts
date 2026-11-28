@@ -2,8 +2,7 @@ import type { SaveStorage } from "./save";
 
 export const TRIAL_ADVANCEMENT_MAX = 9;
 export const TRIAL_ADVANCEMENT_AVAILABLE_MAX = 4;
-export const TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX = 5;
-export const TRIAL_DEBUG_ADVANCEMENT_AVAILABLE_MAX = 8;
+export const TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX = 8;
 export const TRIAL_PROGRESS_STORAGE_KEY =
   "zigsaw.trial.progress.v1";
 
@@ -134,6 +133,10 @@ export class TrialProgressStore {
         (1 << level)) !==
       0
     );
+  }
+
+  hasAnyPerfect(): boolean {
+    return readTrialProgress(this.storage).perfectMask !== 0;
   }
 
   recordCleared(level: number, perfect = false): number {

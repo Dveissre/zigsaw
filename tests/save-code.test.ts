@@ -77,6 +77,11 @@ function createStorage(): MemoryStorage {
     }),
   );
   storage.setItem("zigsaw.cris.v1", "123");
+  storage.setItem("zigsaw.prism.v1", "9");
+  storage.setItem(
+    "zigsaw.redeemed.v1",
+    JSON.stringify(["TEST_cris_100", "PERNOCTATED"]),
+  );
   storage.setItem(
     "zigsaw.trial.progress.v1",
     JSON.stringify({
@@ -161,6 +166,10 @@ describe("compact beta save code", () => {
       target.getItem("zigsaw.collection.v1"),
     ).toBeNull();
     expect(target.getItem("zigsaw.cris.v1")).toBe("123");
+    expect(target.getItem("zigsaw.prism.v1")).toBe("9");
+    expect(
+      JSON.parse(target.getItem("zigsaw.redeemed.v1") ?? "[]"),
+    ).toEqual(["TEST_cris_100", "PERNOCTATED"]);
     expect(
       JSON.parse(
         target.getItem(
@@ -223,6 +232,7 @@ describe("compact beta save code", () => {
     );
     expect(decoded.trialHighestCleared).toBe(-1);
     expect(decoded.trialPerfectMask).toBe(0);
+    expect(decoded.prism).toBe(0);
   });
 
   it("reads version two codes with advancement but no perfect mask", async () => {
@@ -234,6 +244,33 @@ describe("compact beta save code", () => {
     );
     expect(decoded.trialHighestCleared).toBe(4);
     expect(decoded.trialPerfectMask).toBe(0);
+    expect(decoded.prism).toBe(0);
+  });
+
+  it("reads version three codes with perfect mask and defaults prism to zero", async () => {
+    const payload = new Uint8Array([
+      3, 0, 0, 0, 0, 0, 0, 5, 3,
+    ]);
+    const decoded = await decodeSaveCode(
+      await encodeRawCompactPayload(payload),
+    );
+    expect(decoded.trialHighestCleared).toBe(4);
+    expect(decoded.trialPerfectMask).toBe(3);
+    expect(decoded.prism).toBe(0);
+    expect(decoded.redeemedCodes).toEqual([]);
+  });
+
+  it("reads version four codes with prism and defaults redeemed codes to empty", async () => {
+    const payload = new Uint8Array([
+      4, 0, 0, 0, 0, 0, 0, 5, 3, 6,
+    ]);
+    const decoded = await decodeSaveCode(
+      await encodeRawCompactPayload(payload),
+    );
+    expect(decoded.trialHighestCleared).toBe(4);
+    expect(decoded.trialPerfectMask).toBe(3);
+    expect(decoded.prism).toBe(6);
+    expect(decoded.redeemedCodes).toEqual([]);
   });
 
   it("normalizes legacy multi-character collection keys when exporting a save code", async () => {

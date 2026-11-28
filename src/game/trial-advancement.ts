@@ -169,7 +169,8 @@ export function trialEffectiveMaxUnlocked(
     : Math.min(availableMax, persistedMaxUnlocked);
 }
 
-export interface TrialGateRequirement {
+export interface TrialChallengeGateRequirement {
+  kind?: "challenge";
   difficulty: "standard" | "expert";
   difficultyLabel: string;
   target: number;
@@ -177,7 +178,18 @@ export interface TrialGateRequirement {
   shortLabel: string;
 }
 
-export const TRIAL_ENTRY_GATE: TrialGateRequirement = {
+export interface TrialAnyPerfectGateRequirement {
+  kind: "any-perfect";
+  label: string;
+  shortLabel: string;
+}
+
+export type TrialGateRequirement =
+  | TrialChallengeGateRequirement
+  | TrialAnyPerfectGateRequirement;
+
+export const TRIAL_ENTRY_GATE: TrialChallengeGateRequirement = {
+  kind: "challenge",
   difficulty: "standard",
   difficultyLabel: "普通",
   target: 50,
@@ -190,6 +202,7 @@ export const TRIAL_ADVANCEMENT_THRESHOLDS: Readonly<
 > = {
   0: TRIAL_ENTRY_GATE,
   1: {
+    kind: "challenge",
     difficulty: "standard",
     difficultyLabel: "普通",
     target: 80,
@@ -197,6 +210,7 @@ export const TRIAL_ADVANCEMENT_THRESHOLDS: Readonly<
     shortLabel: "普通难度 80 题",
   },
   2: {
+    kind: "challenge",
     difficulty: "standard",
     difficultyLabel: "普通",
     target: 120,
@@ -204,6 +218,7 @@ export const TRIAL_ADVANCEMENT_THRESHOLDS: Readonly<
     shortLabel: "普通难度 120 题",
   },
   3: {
+    kind: "challenge",
     difficulty: "expert",
     difficultyLabel: "专家",
     target: 50,
@@ -211,6 +226,7 @@ export const TRIAL_ADVANCEMENT_THRESHOLDS: Readonly<
     shortLabel: "专家难度 50 题",
   },
   4: {
+    kind: "challenge",
     difficulty: "expert",
     difficultyLabel: "专家",
     target: 80,
@@ -218,32 +234,33 @@ export const TRIAL_ADVANCEMENT_THRESHOLDS: Readonly<
     shortLabel: "专家难度 80 题",
   },
   5: {
+    kind: "challenge",
     difficulty: "expert",
     difficultyLabel: "专家",
-    target: 110,
-    label: "挑战模式 · 专家难度通过 110 题",
-    shortLabel: "专家难度 110 题",
+    target: 105,
+    label: "挑战模式 · 专家难度通过 105 题",
+    shortLabel: "专家难度 105 题",
   },
   6: {
+    kind: "challenge",
     difficulty: "expert",
     difficultyLabel: "专家",
-    target: 140,
-    label: "挑战模式 · 专家难度通过 140 题",
-    shortLabel: "专家难度 140 题",
+    target: 120,
+    label: "挑战模式 · 专家难度通过 120 题",
+    shortLabel: "专家难度 120 题",
   },
   7: {
+    kind: "challenge",
     difficulty: "expert",
     difficultyLabel: "专家",
-    target: 170,
-    label: "挑战模式 · 专家难度通过 170 题",
-    shortLabel: "专家难度 170 题",
+    target: 150,
+    label: "挑战模式 · 专家难度通过 150 题",
+    shortLabel: "专家难度 150 题",
   },
   8: {
-    difficulty: "expert",
-    difficultyLabel: "专家",
-    target: 200,
-    label: "挑战模式 · 专家难度通过 200 题",
-    shortLabel: "专家难度 200 题",
+    kind: "any-perfect",
+    label: "完美通关一次任意进阶",
+    shortLabel: "完美通关任意进阶",
   },
 };
 
@@ -301,6 +318,7 @@ export function trialAdvancementAccess({
   scores,
   debugUnlocked,
   availableMax = TRIAL_ADVANCEMENT_AVAILABLE_MAX,
+  hasAnyPerfect = false,
 }: {
   level: number;
   persistedMaxUnlocked: number;
@@ -308,6 +326,7 @@ export function trialAdvancementAccess({
   scores: TrialChallengeBestScores;
   debugUnlocked: boolean;
   availableMax?: number;
+  hasAnyPerfect?: boolean;
 }): TrialAdvancementAccess {
   const normalizedLevel = Number.isFinite(level)
     ? Math.min(TRIAL_ADVANCEMENT_MAX, Math.max(0, Math.round(level)))
@@ -352,11 +371,16 @@ export function trialAdvancementAccess({
 
   const requirement =
     TRIAL_ADVANCEMENT_THRESHOLDS[normalizedLevel] ?? null;
-  const currentBest = requirement
-    ? scores[requirement.difficulty]
-    : 0;
+  const currentBest =
+    requirement && requirement.kind !== "any-perfect"
+      ? scores[requirement.difficulty]
+      : hasAnyPerfect
+        ? 1
+        : 0;
   const thresholdMetByChallenge = requirement
-    ? currentBest >= requirement.target
+    ? requirement.kind === "any-perfect"
+      ? Boolean(hasAnyPerfect)
+      : currentBest >= requirement.target
     : true;
   const thresholdMetByClear = normalizedLevel >= 1 && completed;
   const thresholdMet =

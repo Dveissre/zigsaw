@@ -357,7 +357,7 @@ describe("trial kalpa lifecycle and paragon mechanics", () => {
         cleared: true,
         perfect: false,
       }),
-    ).toBe(350);
+    ).toBe(320);
     expect(
       calculateTrialCrisReward({
         advancement: 5,
@@ -365,7 +365,7 @@ describe("trial kalpa lifecycle and paragon mechanics", () => {
         cleared: true,
         perfect: true,
       }),
-    ).toBe(420);
+    ).toBe(384);
   });
 
   it("deducts 3 seconds per wrong answer on normal and boss questions and triggers miss when exhausted", () => {
@@ -1759,7 +1759,7 @@ describe("advancement 6-8 progression and multi-answer collection recording", ()
         cleared: true,
         perfect: false,
       }),
-    ).toBe(430);
+    ).toBe(360);
     session.destroy();
   });
 
@@ -1826,7 +1826,7 @@ describe("advancement 6-8 progression and multi-answer collection recording", ()
         cleared: true,
         perfect: false,
       }),
-    ).toBe(520);
+    ).toBe(400);
     session.destroy();
     session3.destroy();
   });
@@ -1913,7 +1913,7 @@ describe("advancement 6-8 progression and multi-answer collection recording", ()
         cleared: true,
         perfect: false,
       }),
-    ).toBe(620);
+    ).toBe(450);
     session.destroy();
   });
 

@@ -249,7 +249,7 @@ describe("trial entry thresholds and ticket access", () => {
     ).toBe("unavailable");
   });
 
-  it("opens advancement five when preview availableMax is five", () => {
+  it("opens advancements five through eight when preview availableMax is eight", () => {
     const storage = new MemoryStorage();
     const progress = new TrialProgressStore(
       storage,
@@ -264,7 +264,7 @@ describe("trial entry thresholds and ticket access", () => {
         level: 5,
         persistedMaxUnlocked: 5,
         completed: false,
-        scores: { standard: 80, expert: 109 },
+        scores: { standard: 80, expert: 104 },
         debugUnlocked: false,
         availableMax: TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
       }),
@@ -278,18 +278,87 @@ describe("trial entry thresholds and ticket access", () => {
         level: 5,
         persistedMaxUnlocked: 5,
         completed: false,
-        scores: { standard: 80, expert: 110 },
+        scores: { standard: 80, expert: 105 },
         debugUnlocked: false,
         availableMax: TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
       }).kind,
     ).toBe("playable");
-    expect(progress.recordCleared(5, true)).toBe(5);
-    expect(progress.completed(5)).toBe(true);
-    expect(progress.perfect(5)).toBe(true);
+    // Advancements 6 (expert 120), 7 (expert 150), and 8 (any perfect clear).
     expect(
       trialAdvancementAccess({
         level: 6,
-        persistedMaxUnlocked: 5,
+        persistedMaxUnlocked: 6,
+        completed: false,
+        scores: { standard: 80, expert: 119 },
+        debugUnlocked: false,
+        availableMax: TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
+      }).kind,
+    ).toBe("ticket-only");
+    expect(
+      trialAdvancementAccess({
+        level: 6,
+        persistedMaxUnlocked: 6,
+        completed: false,
+        scores: { standard: 80, expert: 120 },
+        debugUnlocked: false,
+        availableMax: TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
+      }).kind,
+    ).toBe("playable");
+    expect(
+      trialAdvancementAccess({
+        level: 7,
+        persistedMaxUnlocked: 7,
+        completed: false,
+        scores: { standard: 80, expert: 149 },
+        debugUnlocked: false,
+        availableMax: TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
+      }).kind,
+    ).toBe("ticket-only");
+    expect(
+      trialAdvancementAccess({
+        level: 7,
+        persistedMaxUnlocked: 7,
+        completed: false,
+        scores: { standard: 80, expert: 150 },
+        debugUnlocked: false,
+        availableMax: TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
+      }).kind,
+    ).toBe("playable");
+    expect(
+      trialAdvancementAccess({
+        level: 8,
+        persistedMaxUnlocked: 8,
+        completed: false,
+        scores: { standard: 200, expert: 200 },
+        debugUnlocked: false,
+        availableMax: TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
+        hasAnyPerfect: false,
+      }),
+    ).toMatchObject({
+      kind: "ticket-only",
+      ticketCost: TRIAL_TICKET_COSTS[8],
+      canBuyTicket: true,
+    });
+    expect(
+      trialAdvancementAccess({
+        level: 8,
+        persistedMaxUnlocked: 8,
+        completed: false,
+        scores: { standard: 50, expert: 0 },
+        debugUnlocked: false,
+        availableMax: TRIAL_PREVIEW_ADVANCEMENT_AVAILABLE_MAX,
+        hasAnyPerfect: true,
+      }).kind,
+    ).toBe("playable");
+    expect(progress.hasAnyPerfect()).toBe(false);
+    expect(progress.recordCleared(5, true)).toBe(6);
+    expect(progress.completed(5)).toBe(true);
+    expect(progress.perfect(5)).toBe(true);
+    expect(progress.hasAnyPerfect()).toBe(true);
+    expect(
+      trialAdvancementAccess({
+        level: 9,
+        persistedMaxUnlocked: 8,
         completed: false,
         scores: { standard: 200, expert: 200 },
         debugUnlocked: true,
