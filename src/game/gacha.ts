@@ -5,6 +5,7 @@ import type {
 import type { GameData } from "./data";
 
 export const GACHA_COST = 20;
+export const PRISM_GACHA_COST = 5;
 export const GACHA_HAND_SIZE = 10;
 
 export const GACHA_RARITIES: ComponentRarity[] = [
@@ -44,6 +45,30 @@ export const GACHA_RARITY_WEIGHTS: Record<
   XR: 0.005,
 };
 
+export const PRISM_FULL_ATLAS_RARITY_WEIGHTS: Record<
+  ComponentRarity,
+  number
+> = {
+  N: 0,
+  R: 0,
+  SR: 0.55,
+  SSR: 0.27,
+  UR: 0.13,
+  XR: 0.05,
+};
+
+export const PRISM_FULL_ATLAS_FILLER_WEIGHTS: Record<
+  ComponentRarity,
+  number
+> = {
+  N: 0,
+  R: 0,
+  SR: 0.8,
+  SSR: 0.2,
+  UR: 0,
+  XR: 0,
+};
+
 export const GACHA_CHARACTER_CLASS_WEIGHTS = {
   level1: 40,
   level2: 30,
@@ -77,6 +102,8 @@ export interface GachaDrawTrace {
     symbolId: number;
     rarity: ComponentRarity;
   }>;
+  guaranteedNewSymbolId?: number;
+  highRarityFallback?: boolean;
 }
 
 export interface GachaSubmission {
@@ -142,6 +169,10 @@ export class GachaDrawer {
     AtlasComponentSummary[]
   >();
   private readonly waysBySymbol = new Map<number, DrawWay[]>();
+  private readonly singlePartWaysBySymbol = new Map<
+    number,
+    DrawWay[]
+  >();
   private readonly drawableWays: DrawWay[] = [];
   private readonly bagIndex = new Set<string>();
   private drawTrace: GachaDrawTrace | null = null;
@@ -185,15 +216,19 @@ export class GachaDrawer {
           "N" as ComponentRarity,
         );
         this.bagIndex.add(bagKey(way));
-        if (way.length < 2) {
-          continue;
-        }
         const entry = {
           char,
           way: [...way],
           maxRarity: highest,
           characterClass: this.characterClass(char),
         };
+        if (way.length < 2) {
+          const singleGroup =
+            this.singlePartWaysBySymbol.get(way[0]) ?? [];
+          singleGroup.push(entry);
+          this.singlePartWaysBySymbol.set(way[0], singleGroup);
+          continue;
+        }
         this.drawableWays.push(entry);
         for (const symbolId of new Set(way)) {
           const group =
@@ -205,16 +240,120 @@ export class GachaDrawer {
     }
   }
 
+  uncollectedDrawableComponents(
+    collectedIds: ReadonlySet<number>,
+  ): AtlasComponentSummary[] {
+    const result: AtlasComponentSummary[] = [];
+    for (const component of this.cardBySymbol.values()) {
+      if (collectedIds.has(component.symbolId)) {
+        continue;
+      }
+      if (
+        (this.waysBySymbol.get(component.symbolId)?.length ?? 0) >
+          0 ||
+        (this.singlePartWaysBySymbol.get(component.symbolId)
+          ?.length ?? 0) > 0
+      ) {
+        result.push(component);
+      }
+    }
+    return result;
+  }
+
   draw(): GachaCard[] {
-    this.drawTrace = {
-      decompositions: [],
-      fillerCards: [],
-    };
-    const cards: GachaCard[] = [];
     const seed = this.drawDecomposition(GACHA_HAND_SIZE);
     if (!seed) {
       throw new Error("没有可抽取的汉字拆法");
     }
+    return this.buildHandFromSeed(seed);
+  }
+
+  drawGuaranteedNew(
+    collectedIds: ReadonlySet<number>,
+  ): GachaCard[] {
+    const uncollected = this.uncollectedDrawableComponents(
+      collectedIds,
+    );
+    if (uncollected.length === 0) {
+      return this.drawHighRarity();
+    }
+    const byRarity = new Map<
+      ComponentRarity,
+      AtlasComponentSummary[]
+    >();
+    for (const component of uncollected) {
+      const group = byRarity.get(component.rarity) ?? [];
+      group.push(component);
+      byRarity.set(component.rarity, group);
+    }
+    const availableRarities = GACHA_RARITIES.filter((rarity) =>
+      byRarity.has(rarity),
+    );
+    const totalRarityWeight = availableRarities.reduce(
+      (sum, rarity) => sum + GACHA_RARITY_WEIGHTS[rarity],
+      0,
+    );
+    let target = this.random() * totalRarityWeight;
+    let chosenRarity =
+      availableRarities[availableRarities.length - 1];
+    for (const rarity of availableRarities) {
+      target -= GACHA_RARITY_WEIGHTS[rarity];
+      if (target <= 0) {
+        chosenRarity = rarity;
+        break;
+      }
+    }
+    const targetComponent = this.pickComponent(
+      byRarity.get(chosenRarity)!,
+      chosenRarity,
+    );
+    const multiPartWays =
+      this.waysBySymbol.get(targetComponent.symbolId) ?? [];
+    const exactRarityWays = multiPartWays.filter(
+      (entry) => entry.maxRarity === chosenRarity,
+    );
+    const candidateWays =
+      exactRarityWays.length > 0
+        ? exactRarityWays
+        : multiPartWays.length > 0
+          ? multiPartWays
+          : (this.singlePartWaysBySymbol.get(
+              targetComponent.symbolId,
+            ) ?? []);
+    if (candidateWays.length === 0) {
+      return this.drawHighRarity();
+    }
+    const seed = this.pickDecomposition(candidateWays);
+    return this.buildHandFromSeed(seed, targetComponent.symbolId);
+  }
+
+  drawHighRarity(): GachaCard[] {
+    const seed = this.drawDecomposition(
+      GACHA_HAND_SIZE,
+      undefined,
+      PRISM_FULL_ATLAS_RARITY_WEIGHTS,
+      "SR",
+    );
+    if (!seed) {
+      return this.draw();
+    }
+    return this.buildHandFromSeed(seed, undefined, true);
+  }
+
+  private buildHandFromSeed(
+    seed: DrawWay,
+    guaranteedNewSymbolId?: number,
+    highRarity = false,
+  ): GachaCard[] {
+    this.drawTrace = {
+      decompositions: [],
+      fillerCards: [],
+      ...(guaranteedNewSymbolId !== undefined
+        ? { guaranteedNewSymbolId }
+        : {}),
+      ...(highRarity ? { highRarityFallback: true } : {}),
+    };
+    const cards: GachaCard[] = [];
     this.recordDecomposition(seed);
     cards.push(...this.cardsForWay(seed.way));
 
@@ -223,7 +362,14 @@ export class GachaDrawer {
       GACHA_HAND_SIZE - cards.length > 3
     ) {
       const remaining = GACHA_HAND_SIZE - cards.length;
-      const next = this.drawDecomposition(remaining);
+      const next = highRarity
+        ? this.drawDecomposition(
+            remaining,
+            undefined,
+            PRISM_FULL_ATLAS_RARITY_WEIGHTS,
+            "SR",
+          )
+        : this.drawDecomposition(remaining);
       if (!next) {
         break;
       }
@@ -232,8 +378,11 @@ export class GachaDrawer {
     }
 
     if (
+      !highRarity &&
       cards.length === GACHA_HAND_SIZE &&
-      !cards.some((card) => card.rarity !== "N")
+      !cards.some((card) => card.rarity !== "N") &&
+      (guaranteedNewSymbolId === undefined ||
+        this.drawTrace.decompositions.length > 1)
     ) {
       const last = this.drawTrace.decompositions.pop();
       if (last) {
@@ -258,12 +407,14 @@ export class GachaDrawer {
     }
 
     while (cards.length < GACHA_HAND_SIZE) {
-      const forceRarity =
-        !cards.some((card) => card.rarity === "R") &&
-        GACHA_HAND_SIZE - cards.length === 1
-          ? "R"
-          : undefined;
-      const filler = this.randomFillerCard(forceRarity);
+      const filler = highRarity
+        ? this.randomHighRarityFillerCard()
+        : this.randomFillerCard(
+            !cards.some((card) => card.rarity === "R") &&
+              GACHA_HAND_SIZE - cards.length === 1
+              ? "R"
+              : undefined,
+          );
       cards.push(filler);
       this.drawTrace.fillerCards.push({
         symbolId: filler.symbolId,
@@ -339,9 +490,12 @@ export class GachaDrawer {
   private drawDecomposition(
     slots: number,
     forcedAxisRarity?: ComponentRarity,
+    weights: Record<ComponentRarity, number> = GACHA_RARITY_WEIGHTS,
+    minRarity?: ComponentRarity,
   ): DrawWay | null {
+    const minRank = minRarity ? rarityRank(minRarity) : 0;
     for (let attempt = 0; attempt < 64; attempt += 1) {
-      const rarity = forcedAxisRarity ?? this.rollRarity();
+      const rarity = forcedAxisRarity ?? this.rollRarity(weights);
       const candidates =
         this.cardsByRarity.get(rarity) ?? [];
       if (candidates.length === 0) {
@@ -364,6 +518,7 @@ export class GachaDrawer {
     const fallback = this.drawableWays.filter(
       (entry) =>
         entry.way.length <= slots &&
+        rarityRank(entry.maxRarity) >= minRank &&
         (!forcedAxisRarity ||
           entry.way.some(
             (symbolId) =>
@@ -376,15 +531,24 @@ export class GachaDrawer {
       : null;
   }
 
-  private rollRarity(): ComponentRarity {
-    let target = this.random();
-    for (const rarity of GACHA_RARITIES) {
-      target -= GACHA_RARITY_WEIGHTS[rarity];
+  private rollRarity(
+    weights: Record<ComponentRarity, number> = GACHA_RARITY_WEIGHTS,
+  ): ComponentRarity {
+    const available = GACHA_RARITIES.filter(
+      (rarity) => (weights[rarity] ?? 0) > 0,
+    );
+    const total = available.reduce(
+      (sum, rarity) => sum + weights[rarity],
+      0,
+    );
+    let target = this.random() * total;
+    for (const rarity of available) {
+      target -= weights[rarity];
       if (target <= 0) {
         return rarity;
       }
     }
-    return "XR";
+    return available[available.length - 1] ?? "XR";
   }
 
   private characterClass(char: string): CharacterClass {
@@ -446,6 +610,42 @@ export class GachaDrawer {
       }
     }
     return pickUniform(waysByClass.get(selectedClass)!, this.random);
+  }
+
+  private randomHighRarityFillerCard(): GachaCard {
+    const available = GACHA_RARITIES.filter(
+      (rarity) =>
+        rarityRank(rarity) >= rarityRank("SR") &&
+        (this.cardsByRarity.get(rarity)?.length ?? 0) > 0,
+    );
+    if (available.length === 0) {
+      return this.randomFillerCard();
+    }
+    const weighted = available.filter(
+      (rarity) => PRISM_FULL_ATLAS_FILLER_WEIGHTS[rarity] > 0,
+    );
+    const pool = weighted.length > 0 ? weighted : available;
+    const total = pool.reduce(
+      (sum, rarity) =>
+        sum + (PRISM_FULL_ATLAS_FILLER_WEIGHTS[rarity] || 1),
+      0,
+    );
+    let target = this.random() * total;
+    let chosenRarity = pool[pool.length - 1];
+    for (const rarity of pool) {
+      target -= PRISM_FULL_ATLAS_FILLER_WEIGHTS[rarity] || 1;
+      if (target <= 0) {
+        chosenRarity = rarity;
+        break;
+      }
+    }
+    const group = this.cardsByRarity.get(chosenRarity)!;
+    const component = this.pickComponent(group, chosenRarity);
+    return {
+      uid: this.cardUid++,
+      symbolId: component.symbolId,
+      rarity: component.rarity,
+    };
   }
 
   private randomFillerCard(

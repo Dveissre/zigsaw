@@ -2814,7 +2814,7 @@ try {
   await page.locator(".trial-kalpa-screen[data-trial-kalpa-step='1/2']").waitFor();
   const firstKalpaName = await page.locator(".trial-kalpa-name").innerText();
   assert.ok(
-    ["完璧", "烧蚀", "再演"].includes(firstKalpaName),
+    ["完璧", "烧蚀", "散板"].includes(firstKalpaName),
     `expected first kalpa on advancement 8 to be primary, got ${firstKalpaName}`,
   );
   await page.locator("[data-trial-kalpa-continue]").click();
@@ -2918,6 +2918,111 @@ try {
       true,
     );
   }
+
+  // Verify mobile viewport carousel can scroll all the way to Advancement 9 (past 7).
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.waitForTimeout(120);
+  const mobileCarouselReach = await page.evaluate(() => {
+    const carousel = document.querySelector("[data-trial-difficulty]");
+    const item0 = carousel?.querySelector("[data-trial-difficulty-value='0']");
+    const item9 = carousel?.querySelector("[data-trial-difficulty-value='9']");
+    if (!carousel || !item0 || !item9) {
+      return null;
+    }
+    const maxScroll = carousel.scrollWidth - carousel.clientWidth;
+    carousel.scrollLeft = maxScroll;
+    const rect9 = item9.getBoundingClientRect();
+    const cRect = carousel.getBoundingClientRect();
+    const centerOffset = Math.abs(
+      rect9.left + rect9.width / 2 - (cRect.left + cRect.width / 2),
+    );
+    return {
+      maxScroll,
+      needed: item9.offsetLeft - item0.offsetLeft,
+      centerOffset,
+    };
+  });
+  assert.ok(mobileCarouselReach);
+  assert.ok(
+    mobileCarouselReach.maxScroll >= mobileCarouselReach.needed - 2,
+    `expected carousel maxScroll (${mobileCarouselReach.maxScroll}) >= needed (${mobileCarouselReach.needed})`,
+  );
+  assert.ok(
+    mobileCarouselReach.centerOffset <= 2,
+    `expected item 9 centered within 2px, got ${mobileCarouselReach.centerOffset}`,
+  );
+
+  // Verify Prism draw entry gating (requires Trial unlocked AND at least 1 Prism ever obtained), draw flow, and return to normal gacha.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(new URL("gacha/", targetUrl).href, {
+    waitUntil: "networkidle",
+  });
+  await page.evaluate(() => {
+    localStorage.removeItem("zigsaw.prism.v1");
+    localStorage.removeItem("zigsaw.prism.unlocked.v1");
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("[data-gacha-start]").waitFor();
+  assert.equal(
+    await page.locator("[data-gacha-mode-switch='prism']").count(),
+    0,
+  );
+  await page.evaluate(() => {
+    localStorage.setItem("zigsaw.prism.v1", "5");
+    localStorage.setItem("zigsaw.records.v1", "{}");
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("[data-gacha-start]").waitFor();
+  assert.equal(
+    await page.locator("[data-gacha-mode-switch='prism']").count(),
+    0,
+  );
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "zigsaw.records.v1",
+      JSON.stringify({
+        "challenge|difficulty=standard|questions=5|size=1500|shift=300|seconds=40|ex=1": 50,
+      }),
+    );
+    localStorage.setItem("zigsaw.prism.v1", "5");
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("[data-gacha-mode-switch='prism']").waitFor();
+  assert.equal(
+    await page.locator(".corner-cris:not(.corner-prism)").count(),
+    1,
+  );
+  await page.locator("[data-gacha-mode-switch='prism']").click();
+  await page.locator(".page-gacha.is-prism-mode").waitFor();
+  assert.equal(await page.locator(".corner-prism").count(), 1);
+  assert.equal(
+    (await page.locator(".corner-prism strong").innerText()).trim(),
+    "5",
+  );
+  assert.equal(
+    await page.locator("[data-gacha-mode-switch='normal']").isVisible(),
+    true,
+  );
+  await page.locator("[data-gacha-start]:not([disabled])").click();
+  await page.locator(".gacha-playing").waitFor({ timeout: 5000 });
+  assert.equal(
+    (await page.locator(".corner-prism strong").innerText()).trim(),
+    "0",
+  );
+  assert.equal(await page.locator(".gacha-hand .gacha-card").count(), 10);
+  await page.locator("[data-gacha-finish]").click();
+  await page.locator(".gacha-summary.is-prism-summary").waitFor();
+  await page.locator("[data-gacha-mode-switch='normal']").click();
+  await page.locator(".page-gacha:not(.is-prism-mode)").waitFor();
+  // Even after spending all Prism down to 0, the Prism draw entry stays unlocked.
+  assert.equal(
+    await page.locator("[data-gacha-mode-switch='prism']").count(),
+    1,
+  );
+  assert.equal(
+    await page.locator(".corner-cris:not(.corner-prism)").count(),
+    1,
+  );
   assert.deepEqual(errors, []);
   console.log(
     "smoke: settings, tutorial, game modes, trial flow, reveal, details and responsive layout OK",

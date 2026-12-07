@@ -1659,11 +1659,25 @@ function focusTrialDifficultyCarousel(
   updateTrialAdvancementUi(carousel, Number(value));
 }
 
+function syncTrialCarouselPadding(carousel: HTMLElement): void {
+  const clientWidth = carousel.clientWidth;
+  if (clientWidth <= 0) {
+    return;
+  }
+  const firstButton = carousel.querySelector<HTMLButtonElement>(
+    "[data-trial-difficulty-value]",
+  );
+  const itemWidth = firstButton?.offsetWidth || 56;
+  const pad = Math.max(0, (clientWidth - itemWidth) / 2);
+  carousel.style.setProperty("--trial-carousel-pad", `${pad}px`);
+}
+
 function centerTrialDifficultyValue(
   carousel: HTMLElement,
   value: number,
   behavior: ScrollBehavior = "smooth",
 ): void {
+  syncTrialCarouselPadding(carousel);
   const button = carousel.querySelector<HTMLButtonElement>(
     `[data-trial-difficulty-value="${value}"]`,
   );
@@ -1695,6 +1709,7 @@ function setupTrialDifficultyCarousel(): void {
     0,
     TRIAL_ADVANCEMENT_MAX,
   );
+  syncTrialCarouselPadding(carousel);
   window.requestAnimationFrame(() => {
     centerTrialDifficultyValue(
       carousel,
@@ -1706,6 +1721,26 @@ function setupTrialDifficultyCarousel(): void {
     return;
   }
   carousel.dataset.carouselWired = "true";
+
+  if (typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver(() => {
+      if (!carousel.isConnected) {
+        observer.disconnect();
+        return;
+      }
+      if (carousel.closest("[hidden]")) {
+        return;
+      }
+      syncTrialCarouselPadding(carousel);
+      const current = clamp(
+        Number(carousel.dataset.activeTrialDifficulty ?? "0"),
+        0,
+        TRIAL_ADVANCEMENT_MAX,
+      );
+      centerTrialDifficultyValue(carousel, current, "auto");
+    });
+    observer.observe(carousel);
+  }
 
   let frame = 0;
   carousel.addEventListener("scroll", () => {
@@ -1719,7 +1754,7 @@ function setupTrialDifficultyCarousel(): void {
   let scrollStart = 0;
   let dragged = false;
   carousel.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || event.pointerType !== "mouse") {
       return;
     }
     pointerId = event.pointerId;

@@ -128,7 +128,6 @@ export const TRIAL_KALPA_DEFINITIONS: readonly TrialKalpaDefinition[] = [
     english: "Bis",
     icon: "bis.svg",
     implemented: true,
-    primary: true,
     description: {
       public: "每幕结尾额外增加一次守幕关卡。",
       debug:
@@ -144,6 +143,7 @@ export const TRIAL_KALPA_DEFINITIONS: readonly TrialKalpaDefinition[] = [
     english: "Rubato",
     icon: "rubato.svg",
     implemented: true,
+    primary: true,
     description: {
       public: "隐藏倒计时条，所有关卡的作答时间随机缩减。",
       debug:

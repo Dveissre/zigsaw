@@ -31,3 +31,19 @@ export function crisBalanceMarkup(
     </div>
   `;
 }
+
+export function prismBalanceMarkup(
+  total: number,
+  editable: boolean,
+): string {
+  return `
+    <div class="corner-cris corner-prism ${editable ? "is-debug" : ""}" role="status" aria-label="聚光棱镜 ${total}">
+      ${prismIconMarkup()}
+      ${
+        editable
+          ? `<input data-debug-prism type="number" min="0" step="1" value="${total}" aria-label="设置聚光棱镜数量">`
+          : `<strong>${total}</strong>`
+      }
+    </div>
+  `;
+}

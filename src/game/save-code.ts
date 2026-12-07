@@ -3,7 +3,10 @@ import type {
   GameData,
   Level,
 } from "./data";
-import { PRISM_STORAGE_KEY } from "./prism";
+import {
+  PRISM_STORAGE_KEY,
+  PRISM_UNLOCKED_STORAGE_KEY,
+} from "./prism";
 import {
   REDEEMED_CODES_STORAGE_KEY,
   readRedeemedCodes,
@@ -810,6 +813,13 @@ export function applyCompactSaveState(
     "zigsaw.cris.v1": String(integer(state.cris)),
     [PRISM_STORAGE_KEY]: String(integer(state.prism)),
   };
+  if (
+    integer(state.prism) > 0 ||
+    state.trialHighestCleared >= 3 ||
+    (state.trialPerfectMask & ~1) !== 0
+  ) {
+    archiveData[PRISM_UNLOCKED_STORAGE_KEY] = "1";
+  }
   if (state.redeemedCodes.length > 0) {
     archiveData[REDEEMED_CODES_STORAGE_KEY] = JSON.stringify(
       state.redeemedCodes,

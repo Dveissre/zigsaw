@@ -5,6 +5,12 @@ import {
 } from "./game/atlas";
 import { CollectionStore } from "./game/collection";
 import { CrisStore } from "./game/cris";
+import { PrismStore } from "./game/prism";
+import {
+  bestStandardChallengeScore,
+  LocalRecordStore,
+} from "./game/records";
+import { trialModeEntryUnlocked } from "./game/trial-advancement";
 import {
   externalCharacterMeta,
   loadGameData,
@@ -14,11 +20,17 @@ import {
   GACHA_COST,
   GACHA_RARITIES,
   GachaDrawer,
+  PRISM_GACHA_COST,
   gachaWordReward,
   type GachaCard,
   type GachaDrawTrace,
 } from "./game/gacha";
-import { crisBalanceMarkup, crisIconMarkup } from "./ui/cris";
+import {
+  crisBalanceMarkup,
+  crisIconMarkup,
+  prismBalanceMarkup,
+  prismIconMarkup,
+} from "./ui/cris";
 import {
   isDebugUnlocked,
   requestDebugAccess,
@@ -38,6 +50,8 @@ if (!root) {
 const appRoot = root;
 const appBaseUrl = new URL("../", document.baseURI).href;
 const cris = new CrisStore();
+const prism = new PrismStore();
+const records = new LocalRecordStore();
 const collection = new CollectionStore();
 let debugUnlocked = isDebugUnlocked();
 const tutorialDialog = createGachaTutorialDialog();
@@ -72,9 +86,12 @@ interface CollectedWord {
   reward: number;
 }
 
+type DrawMode = "normal" | "prism";
+
 let data: GameData | null = null;
 let drawer: GachaDrawer | null = null;
 let componentsById = new Map<number, AtlasComponentSummary>();
+let drawMode: DrawMode = "normal";
 let cards: GachaCard[] = [];
 let cardSlots: Array<GachaCard | null> = [];
 let obtainedCards: GachaCard[] = [];
@@ -106,7 +123,52 @@ function componentMarkup(
   return `<span class="gacha-card-glyph">${label}</span>`;
 }
 
-function costMarkup(): string {
+function isPrismMode(): boolean {
+  return drawMode === "prism";
+}
+
+function canAccessPrismDraw(): boolean {
+  if (debugUnlocked) {
+    return true;
+  }
+  const scores = {
+    standard: bestStandardChallengeScore(records, "standard"),
+    expert: bestStandardChallengeScore(records, "expert"),
+  };
+  return (
+    trialModeEntryUnlocked(scores, false) &&
+    prism.hasEverObtained()
+  );
+}
+
+function collectedComponentIds(): Set<number> {
+  const result = new Set<number>();
+  for (const symbolId of componentsById.keys()) {
+    if (collection.hasComponent(symbolId)) {
+      result.add(symbolId);
+    }
+  }
+  return result;
+}
+
+function uncollectedDrawableCount(): number {
+  if (!drawer) {
+    return 0;
+  }
+  return drawer.uncollectedDrawableComponents(
+    collectedComponentIds(),
+  ).length;
+}
+
+function costMarkup(mode: DrawMode = drawMode): string {
+  if (mode === "prism") {
+    return `
+      <span class="gacha-cost is-prism">
+        ${prismIconMarkup()}
+        <strong>${PRISM_GACHA_COST}</strong>
+      </span>
+    `;
+  }
   return `
     <span class="gacha-cost">
       ${crisIconMarkup()}
@@ -115,11 +177,39 @@ function costMarkup(): string {
   `;
 }
 
-function shell(content: string): string {
+function modeSwitchMarkup(): string {
+  if (phase !== "idle" && phase !== "summary") {
+    return "";
+  }
+  if (isPrismMode()) {
+    return `
+      <button class="gacha-mode-switch is-to-normal" type="button" data-gacha-mode-switch="normal">
+        ${crisIconMarkup()}
+        <span>返回普通抽选</span>
+      </button>
+    `;
+  }
+  if (!canAccessPrismDraw()) {
+    return "";
+  }
   return `
-    <div class="app-shell page-gacha">
+    <button class="gacha-mode-switch is-to-prism" type="button" data-gacha-mode-switch="prism">
+      ${prismIconMarkup()}
+      <span>进入聚光抽选</span>
+    </button>
+  `;
+}
+
+function shell(content: string): string {
+  const prismMode = isPrismMode();
+  return `
+    <div class="app-shell page-gacha ${prismMode ? "is-prism-mode" : ""}">
       <button class="advanced-corner" type="button" data-gacha-advanced aria-label="调试入口" aria-pressed="${debugUnlocked}"></button>
-      ${crisBalanceMarkup(cris.load(), debugUnlocked)}
+      ${
+        prismMode
+          ? prismBalanceMarkup(prism.load(), debugUnlocked)
+          : crisBalanceMarkup(cris.load(), debugUnlocked)
+      }
       <div class="gacha-corner-actions">
         ${debugUnlocked ? GACHA_DEBUG_TRIGGER_MARKUP : ""}
         ${GACHA_TUTORIAL_TRIGGER_MARKUP}
@@ -137,8 +227,11 @@ function shell(content: string): string {
       <main class="gacha-page-screen">
         <section class="gacha-page-surface">
           <header class="gacha-page-heading">
-            <div class="tutorial-kicker">WRITING DESK</div>
-            <h1>写字台</h1>
+            <div class="gacha-heading-copy">
+              <div class="tutorial-kicker">${prismMode ? "FOCAL PRISM DRAW" : "WRITING DESK"}</div>
+              <h1>${prismMode ? "聚光抽选" : "写字台"}</h1>
+            </div>
+            ${modeSwitchMarkup()}
           </header>
           ${content}
         </section>
@@ -150,7 +243,7 @@ function shell(content: string): string {
 function cardBackMarkup(index: number): string {
   return `
     <span class="gacha-card-face gacha-card-back" style="--card-index:${index}">
-      ${crisIconMarkup()}
+      ${isPrismMode() ? prismIconMarkup() : crisIconMarkup()}
     </span>
   `;
 }
@@ -239,8 +332,32 @@ function debugTraceMarkup(): string {
   if (!drawTrace) {
     return '<div class="gacha-debug-empty">尚未抽选</div>';
   }
+  const guaranteedSection =
+    drawTrace.guaranteedNewSymbolId !== undefined
+      ? `
+        <section class="gacha-debug-section">
+          <header>
+            <h3>聚光保底新部件</h3>
+            <span>1</span>
+          </header>
+          <div class="gacha-debug-parts gacha-debug-filler">
+            ${partCardMarkup(drawTrace.guaranteedNewSymbolId)}
+          </div>
+        </section>
+      `
+      : drawTrace.highRarityFallback
+        ? `
+          <section class="gacha-debug-section">
+            <header>
+              <h3>满图鉴高稀有度抽选</h3>
+              <span>最低 SR</span>
+            </header>
+          </section>
+        `
+        : "";
   return `
     <div class="gacha-debug-state">
+      ${guaranteedSection}
       <section class="gacha-debug-section">
         <header>
           <h3>整字抽取</h3>
@@ -325,13 +442,12 @@ function openGachaDebugDialog(): void {
   }
 }
 
-function refreshCrisBalance(): void {
+function refreshCurrencyBalance(): void {
   const balance = appRoot.querySelector<HTMLElement>(".corner-cris");
   if (balance) {
-    balance.outerHTML = crisBalanceMarkup(
-      cris.load(),
-      debugUnlocked,
-    );
+    balance.outerHTML = isPrismMode()
+      ? prismBalanceMarkup(prism.load(), debugUnlocked)
+      : crisBalanceMarkup(cris.load(), debugUnlocked);
   }
 }
 
@@ -344,7 +460,7 @@ function refreshDebugControls(): void {
         String(debugUnlocked),
       );
     });
-  refreshCrisBalance();
+  refreshCurrencyBalance();
   const actions = appRoot.querySelector<HTMLElement>(
     ".gacha-corner-actions",
   );
@@ -368,14 +484,34 @@ async function toggleGachaDebug(): Promise<void> {
   if (debugUnlocked) {
     revokeDebugAccess();
     debugUnlocked = false;
-    refreshDebugControls();
+    if (
+      isPrismMode() &&
+      !canAccessPrismDraw() &&
+      (phase === "idle" || phase === "summary")
+    ) {
+      drawMode = "normal";
+      feedback = "";
+    }
+    if (phase === "idle") {
+      renderIdle();
+    } else if (phase === "summary") {
+      renderSummary();
+    } else {
+      refreshDebugControls();
+    }
     return;
   }
   if (!(await requestDebugAccess())) {
     return;
   }
   debugUnlocked = true;
-  refreshDebugControls();
+  if (phase === "idle") {
+    renderIdle();
+  } else if (phase === "summary") {
+    renderSummary();
+  } else {
+    refreshDebugControls();
+  }
 }
 
 function obtainedRowsMarkup(): string {
@@ -412,17 +548,39 @@ function renderLoading(): void {
 
 function renderIdle(): void {
   phase = "idle";
-  const balance = cris.load();
+  const prismMode = isPrismMode();
+  const balance = prismMode ? prism.load() : cris.load();
+  const cost = prismMode ? PRISM_GACHA_COST : GACHA_COST;
+  const uncollectedCount = prismMode ? uncollectedDrawableCount() : 0;
+  const allCollected = prismMode && Boolean(drawer) && uncollectedCount === 0;
+  const canDraw = Boolean(drawer) && balance >= cost;
+  const cardIcon = prismMode ? prismIconMarkup() : crisIconMarkup();
   const scattered = Array.from(
     { length: 5 },
     (_, index) =>
-      `<span class="gacha-back-card" style="--deck-index:${index}">${crisIconMarkup()}</span>`,
+      `<span class="gacha-back-card" style="--deck-index:${index}">${cardIcon}</span>`,
   ).join("");
+  const drawButtonLabel =
+    balance < cost
+      ? `<span class="gacha-cost ${prismMode ? "is-prism" : ""}">${cardIcon}<span>不足</span></span>`
+      : `<span>抽取十张 · </span>${costMarkup()}`;
   appRoot.innerHTML = shell(`
-    <div class="gacha-idle">
-      <div class="gacha-deck" aria-hidden="true">${scattered}</div>
-      <button class="primary-action gacha-draw-button" type="button" data-gacha-start ${balance < GACHA_COST || !drawer ? "disabled" : ""}>
-        ${balance < GACHA_COST ? `<span class="gacha-cost">${crisIconMarkup()}<span>不足</span></span>` : `<span>抽取十张 · </span>${costMarkup()}`}
+    <div class="gacha-idle ${prismMode ? "is-prism-idle" : ""}">
+      <div class="gacha-deck ${prismMode ? "is-prism-deck" : ""}" aria-hidden="true">
+        ${scattered}
+        ${prismMode ? '<span class="gacha-prism-aura"></span><span class="gacha-prism-ring"></span>' : ""}
+      </div>
+      ${
+        prismMode
+          ? `<p class="gacha-prism-note" data-gacha-prism-note>${
+              allCollected
+                ? "部件图鉴已全收录 · 已切换为高稀有度抽选（最低 SR）"
+                : `必定包含未收录部件 · 当前余 ${uncollectedCount} 枚未收录`
+            }</p>`
+          : ""
+      }
+      <button class="primary-action gacha-draw-button ${prismMode ? "is-prism-button" : ""}" type="button" data-gacha-start ${canDraw ? "" : "disabled"}>
+        ${drawButtonLabel}
       </button>
       ${feedback ? `<p class="gacha-feedback">${escapeHtml(feedback)}</p>` : ""}
     </div>
@@ -436,8 +594,10 @@ function renderIdle(): void {
 
 function renderDealing(): void {
   phase = "dealing";
+  const prismMode = isPrismMode();
   appRoot.innerHTML = shell(`
-    <div class="gacha-hand gacha-dealing-hand">
+    <div class="gacha-hand gacha-dealing-hand ${prismMode ? "is-prism-dealing" : ""}">
+      ${prismMode ? '<span class="gacha-prism-deal-beam" aria-hidden="true"></span>' : ""}
       ${cards.map((card, index) => frontCardMarkup(card, index, true)).join("")}
     </div>
   `);
@@ -511,9 +671,14 @@ function renderSummary(): void {
   );
   const markedNewSymbols = new Set<number>();
   const hasObtainedCards = sortedCards.length > 0;
+  const prismMode = isPrismMode();
+  const balance = prismMode ? prism.load() : cris.load();
+  const cost = prismMode ? PRISM_GACHA_COST : GACHA_COST;
+  const canDrawAgain = balance >= cost;
+  const againLabel = `<span>再抽一次 · </span>${costMarkup()}`;
   appRoot.innerHTML = shell(`
-    <div class="gacha-summary">
-      <h2>抽选结果</h2>
+    <div class="gacha-summary ${prismMode ? "is-prism-summary" : ""}">
+      <h2>${prismMode ? "聚光抽选结果" : "抽选结果"}</h2>
       ${
         totalReward > 0
           ? `<div class="result-cris gacha-result-cris" aria-label="本次共获得分光水晶 ${totalReward}">
@@ -564,8 +729,8 @@ function renderSummary(): void {
           : ""
       }
       <div class="gacha-summary-actions">
-        <button class="primary-action" type="button" data-gacha-again ${cris.load() < GACHA_COST ? "disabled" : ""}>
-          <span>再抽一次 · </span>${costMarkup()}
+        <button class="primary-action ${prismMode ? "is-prism-button" : ""}" type="button" data-gacha-again ${canDrawAgain ? "" : "disabled"}>
+          ${againLabel}
         </button>
         <button type="button" data-gacha-exit>退出</button>
       </div>
@@ -588,15 +753,24 @@ async function startDraw(): Promise<void> {
   if (drawing || !drawer || phase === "dealing") {
     return;
   }
+  const prismMode = isPrismMode();
   let nextCards: GachaCard[];
   try {
-    nextCards = drawer.draw();
+    nextCards = prismMode
+      ? drawer.drawGuaranteedNew(collectedComponentIds())
+      : drawer.draw();
   } catch {
     feedback = "抽选生成失败";
     renderIdle();
     return;
   }
-  if (!cris.spend(GACHA_COST)) {
+  if (prismMode) {
+    if (!prism.spend(PRISM_GACHA_COST)) {
+      feedback = "聚光棱镜不足";
+      renderIdle();
+      return;
+    }
+  } else if (!cris.spend(GACHA_COST)) {
     feedback = "Cris 不足";
     renderIdle();
     return;
@@ -604,7 +778,7 @@ async function startDraw(): Promise<void> {
   drawTrace = drawer.lastTrace;
 
   drawing = true;
-  refreshCrisBalance();
+  refreshCurrencyBalance();
 
   cards = [...nextCards];
   cardSlots = [...nextCards];
@@ -622,15 +796,15 @@ async function startDraw(): Promise<void> {
 
   phase = "gathering";
   appRoot.querySelector(".gacha-deck")?.classList.add("is-gathering");
-  await wait(320);
+  await wait(prismMode ? 400 : 320);
   renderDealing();
   await nextFrame();
   const hand =
     appRoot.querySelector<HTMLElement>(".gacha-dealing-hand");
   hand?.classList.add("is-dealing");
-  await wait(480);
+  await wait(prismMode ? 540 : 480);
   hand?.classList.add("is-flipping");
-  await wait(1080);
+  await wait(prismMode ? 1160 : 1080);
   drawing = false;
   renderHand();
 }
@@ -715,7 +889,7 @@ async function submitWord(rawValue: string): Promise<void> {
   const reward = gachaWordReward(submission.way.length);
   if (reward > 0) {
     cris.add(reward);
-    refreshCrisBalance();
+    refreshCurrencyBalance();
     await showWordReward(
       new Set(submission.usedUids),
       reward,
@@ -822,21 +996,52 @@ function nextFrame(): Promise<void> {
 
 document.addEventListener("change", (event) => {
   const target = event.target;
-  if (
-    !(target instanceof HTMLInputElement) ||
-    !target.hasAttribute("data-debug-cris")
-  ) {
+  if (!(target instanceof HTMLInputElement)) {
     return;
   }
-  target.value = String(cris.set(Number(target.value)));
-  if (phase === "idle") {
-    renderIdle();
+  if (target.hasAttribute("data-debug-cris")) {
+    target.value = String(cris.set(Number(target.value)));
+    if (phase === "idle") {
+      renderIdle();
+    } else if (phase === "summary") {
+      renderSummary();
+    }
+    return;
+  }
+  if (target.hasAttribute("data-debug-prism")) {
+    target.value = String(prism.set(Number(target.value)));
+    if (phase === "idle") {
+      renderIdle();
+    } else if (phase === "summary") {
+      renderSummary();
+    }
   }
 });
 
 document.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof Element)) {
+    return;
+  }
+  const switchButton = target.closest<HTMLButtonElement>(
+    "[data-gacha-mode-switch]",
+  );
+  if (switchButton) {
+    if (drawing || submitting || phase === "playing" || phase === "dealing" || phase === "gathering") {
+      return;
+    }
+    const nextMode =
+      switchButton.dataset.gachaModeSwitch === "prism"
+        ? "prism"
+        : "normal";
+    if (nextMode === "prism" && !canAccessPrismDraw()) {
+      return;
+    }
+    if (nextMode !== drawMode) {
+      drawMode = nextMode;
+      feedback = "";
+      renderIdle();
+    }
     return;
   }
   if (target.closest("[data-gacha-advanced]")) {

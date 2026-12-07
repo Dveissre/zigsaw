@@ -3,7 +3,7 @@
   "source": "tongyong_hanzi.json + char_sym.json",
   "characterCount": 8105,
   "decompositionCount": 9201,
-  "totalUsageCount": 32011,
+  "totalUsageCount": 32008,
   "componentCount": 377,
   "symbols": [
     {
@@ -51,8 +51,8 @@
     {
       "symbolId": 73,
       "name": "土",
-      "count": 589,
-      "charCount": 489
+      "count": 588,
+      "charCount": 488
     },
     {
       "symbolId": 211,
@@ -69,8 +69,8 @@
     {
       "symbolId": 49,
       "name": "丷",
-      "count": 498,
-      "charCount": 422
+      "count": 499,
+      "charCount": 423
     },
     {
       "symbolId": 17,
@@ -129,8 +129,8 @@
     {
       "symbolId": 232,
       "name": "田",
-      "count": 352,
-      "charCount": 297
+      "count": 351,
+      "charCount": 296
     },
     {
       "symbolId": 165,
@@ -153,8 +153,8 @@
     {
       "symbolId": 108,
       "name": "宀",
-      "count": 310,
-      "charCount": 289
+      "count": 311,
+      "charCount": 290
     },
     {
       "symbolId": 420,
@@ -184,8 +184,8 @@
     {
       "symbolId": 4,
       "name": "丿",
-      "count": 272,
-      "charCount": 241
+      "count": 270,
+      "charCount": 239
     },
     {
       "symbolId": 44,
@@ -215,8 +215,8 @@
     {
       "symbolId": 51,
       "name": "冖",
-      "count": 230,
-      "charCount": 226
+      "count": 229,
+      "charCount": 225
     },
     {
       "symbolId": 186,
@@ -870,6 +870,12 @@
       "asset": "component_svg/188.svg"
     },
     {
+      "symbolId": 258,
+      "name": "用",
+      "count": 43,
+      "charCount": 39
+    },
+    {
       "symbolId": 112,
       "name": "巳",
       "count": 42,
@@ -880,12 +886,6 @@
       "name": "廴",
       "count": 42,
       "charCount": 33
-    },
-    {
-      "symbolId": 258,
-      "name": "用",
-      "count": 42,
-      "charCount": 38
     },
     {
       "symbolId": 281,
@@ -1091,12 +1091,6 @@
       "charCount": 28
     },
     {
-      "symbolId": 30,
-      "name": "⺆",
-      "count": 28,
-      "charCount": 22
-    },
-    {
       "symbolId": 52,
       "name": "コ",
       "count": 28,
@@ -1120,6 +1114,12 @@
       "count": 28,
       "charCount": 10,
       "asset": "component_svg/421.svg"
+    },
+    {
+      "symbolId": 30,
+      "name": "⺆",
+      "count": 27,
+      "charCount": 21
     },
     {
       "symbolId": 130,

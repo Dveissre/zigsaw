@@ -1,6 +1,6 @@
 {
   "format": "zigsaw-gestalt-pairs/1",
-  "sourceHash": "06fc33c52626d0c1d294f52563c03e094e7b92851e0807f38c8c939238726a94",
+  "sourceHash": "055d2ccee326a490cbee5a10ea8278c80c9a1cd7c7d892804b52ca4d6c900d2a",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "excludedComponents": [
     "一",
@@ -2723,11 +2723,11 @@
     {
       "components": [
         30,
-        48
+        43
       ],
       "answers": [
         {
-          "char": "凋",
+          "char": "鲷",
           "level": 2
         }
       ]
@@ -2735,11 +2735,11 @@
     {
       "components": [
         30,
-        50
+        48
       ],
       "answers": [
         {
-          "char": "斛",
+          "char": "凋",
           "level": 2
         }
       ]
@@ -9659,18 +9659,6 @@
     {
       "components": [
         49,
-        307
-      ],
-      "answers": [
-        {
-          "char": "褛",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        49,
         310
       ],
       "answers": [
@@ -9839,18 +9827,6 @@
     {
       "components": [
         50,
-        73
-      ],
-      "answers": [
-        {
-          "char": "斛",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        50,
         91
       ],
       "answers": [
@@ -9964,18 +9940,6 @@
       "answers": [
         {
           "char": "鳏",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        50,
-        258
-      ],
-      "answers": [
-        {
-          "char": "槲",
           "level": 2
         }
       ]
@@ -10109,18 +10073,6 @@
         {
           "char": "亳",
           "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        51,
-        99
-      ],
-      "answers": [
-        {
-          "char": "鬓",
-          "level": 1
         }
       ]
     },
@@ -10283,18 +10235,6 @@
     {
       "components": [
         51,
-        254
-      ],
-      "answers": [
-        {
-          "char": "鬓",
-          "level": 1
-        }
-      ]
-    },
-    {
-      "components": [
-        51,
         258
       ],
       "answers": [
@@ -10385,18 +10325,6 @@
         {
           "char": "蓥",
           "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        51,
-        404
-      ],
-      "answers": [
-        {
-          "char": "鬓",
-          "level": 1
         }
       ]
     },
@@ -19709,18 +19637,6 @@
         {
           "char": "鞍",
           "level": 1
-        }
-      ]
-    },
-    {
-      "components": [
-        108,
-        404
-      ],
-      "answers": [
-        {
-          "char": "鬃",
-          "level": 2
         }
       ]
     },
@@ -33671,18 +33587,6 @@
     {
       "components": [
         232,
-        286
-      ],
-      "answers": [
-        {
-          "char": "掳",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        232,
         288
       ],
       "answers": [
@@ -38614,22 +38518,6 @@
     },
     {
       "components": [
-        30,
-        43
-      ],
-      "answers": [
-        {
-          "char": "鲷",
-          "level": 2
-        },
-        {
-          "char": "斛",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
         31,
         34
       ],
@@ -41767,6 +41655,22 @@
     {
       "components": [
         49,
+        307
+      ],
+      "answers": [
+        {
+          "char": "褛",
+          "level": 2
+        },
+        {
+          "char": "袢",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "components": [
+        49,
         335
       ],
       "answers": [
@@ -41889,6 +41793,22 @@
         {
           "char": "蝌",
           "level": 1
+        }
+      ]
+    },
+    {
+      "components": [
+        50,
+        258
+      ],
+      "answers": [
+        {
+          "char": "斛",
+          "level": 2
+        },
+        {
+          "char": "槲",
+          "level": 2
         }
       ]
     },
@@ -45367,22 +45287,6 @@
     {
       "components": [
         99,
-        108
-      ],
-      "answers": [
-        {
-          "char": "寥",
-          "level": 1
-        },
-        {
-          "char": "鬃",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        99,
         122
       ],
       "answers": [
@@ -46048,6 +45952,22 @@
         },
         {
           "char": "窸",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "components": [
+        108,
+        404
+      ],
+      "answers": [
+        {
+          "char": "鬓",
+          "level": 1
+        },
+        {
+          "char": "鬃",
           "level": 2
         }
       ]
@@ -50672,22 +50592,6 @@
         },
         {
           "char": "臧",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        202,
-        310
-      ],
-      "answers": [
-        {
-          "char": "羞",
-          "level": 1
-        },
-        {
-          "char": "馐",
           "level": 2
         }
       ]
@@ -57356,6 +57260,26 @@
         },
         {
           "char": "愆",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "components": [
+        99,
+        108
+      ],
+      "answers": [
+        {
+          "char": "鬓",
+          "level": 1
+        },
+        {
+          "char": "寥",
+          "level": 1
+        },
+        {
+          "char": "鬃",
           "level": 2
         }
       ]

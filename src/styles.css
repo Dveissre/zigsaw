@@ -259,6 +259,19 @@ input:focus-visible {
   left: max(18px, calc((100% - 1180px) / 2 + 18px));
 }
 
+.corner-prism {
+  color: var(--ex-purple);
+}
+
+.corner-prism input {
+  border-bottom-color: var(--ex-purple);
+}
+
+.corner-prism .prism-icon {
+  width: 31px;
+  height: 31px;
+}
+
 .cris-icon {
   width: 31px;
   height: 31px;
@@ -996,6 +1009,7 @@ input:focus-visible {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
+  touch-action: pan-x;
   mask-image: linear-gradient(
     90deg,
     transparent 0,
@@ -1021,7 +1035,14 @@ input:focus-visible {
   width: max-content;
   align-items: center;
   gap: 8px;
-  padding-inline: calc(50% - 28px);
+}
+
+.trial-difficulty-track::before,
+.trial-difficulty-track::after {
+  content: "";
+  display: block;
+  flex: 0 0 max(0px, calc(var(--trial-carousel-pad, 137px) - 8px));
+  height: 1px;
 }
 
 .trial-difficulty-item {
@@ -6240,14 +6261,92 @@ input:focus-visible {
 }
 
 .gacha-page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line-strong);
+}
+
+.gacha-heading-copy {
+  min-width: 0;
 }
 
 .gacha-page-heading h1 {
   margin: 4px 0 0;
   font-size: clamp(30px, 3.4vw, 40px);
   line-height: 1;
+}
+
+.gacha-mode-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 160ms ease;
+}
+
+.gacha-mode-switch .prism-icon,
+.gacha-mode-switch .cris-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.gacha-mode-switch.is-to-prism {
+  border-color: color-mix(in srgb, var(--ex-purple) 62%, var(--line-strong));
+  color: #5b3778;
+  background: linear-gradient(
+    135deg,
+    rgba(132, 88, 160, 0.08),
+    rgba(202, 162, 86, 0.1)
+  );
+  box-shadow: 2px 2px 0 rgba(132, 88, 160, 0.18);
+}
+
+.gacha-mode-switch.is-to-prism .prism-icon {
+  color: var(--ex-purple);
+}
+
+.gacha-mode-switch.is-to-prism:hover {
+  border-color: var(--ex-purple);
+  color: #fffaf5;
+  background: linear-gradient(135deg, #5e387c, #8458a0 65%, #a06cc2);
+  box-shadow: 3px 3px 0 rgba(132, 88, 160, 0.28);
+  transform: translate(-1px, -1px);
+}
+
+.gacha-mode-switch.is-to-prism:hover .prism-icon {
+  color: #f4d68c;
+}
+
+.gacha-mode-switch.is-to-normal .cris-icon {
+  color: var(--accent);
+}
+
+.gacha-mode-switch.is-to-normal:hover {
+  border-color: var(--ink);
+  color: var(--surface);
+  background: var(--ink);
+  transform: translate(-1px, -1px);
+}
+
+.gacha-mode-switch.is-to-normal:hover .cris-icon {
+  color: #f3c4bd;
 }
 
 .gacha-state {
@@ -6340,7 +6439,8 @@ input:focus-visible {
   line-height: 1;
 }
 
-.gacha-cost .cris-icon {
+.gacha-cost .cris-icon,
+.gacha-cost .prism-icon {
   width: 18px;
   height: 18px;
 }
@@ -7067,6 +7167,358 @@ input:focus-visible {
   justify-content: center;
   gap: 3px;
   line-height: 1;
+}
+
+/* ===== Focal Prism Draw (聚光抽选) ===== */
+.page-gacha.is-prism-mode {
+  background:
+    radial-gradient(
+      ellipse 70% 42% at 50% 18%,
+      rgba(132, 88, 160, 0.11) 0%,
+      rgba(202, 162, 86, 0.06) 44%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle at 50% 58%,
+      rgba(132, 88, 160, 0.07) 0%,
+      transparent 55%
+    ),
+    var(--paper);
+}
+
+.page-gacha.is-prism-mode .wordmark::after {
+  background: linear-gradient(90deg, var(--ex-purple), #c89f52);
+}
+
+.page-gacha.is-prism-mode .gacha-page-heading {
+  position: relative;
+  border-bottom-color: transparent;
+}
+
+.page-gacha.is-prism-mode .gacha-page-heading::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    #5d387b 0%,
+    #9263b5 42%,
+    #cfa556 76%,
+    rgba(207, 165, 86, 0.18) 100%
+  );
+}
+
+.page-gacha.is-prism-mode .gacha-heading-copy .tutorial-kicker {
+  color: var(--ex-purple);
+}
+
+.page-gacha.is-prism-mode .gacha-heading-copy h1 {
+  background: linear-gradient(125deg, #271a33 0%, #5b3678 62%, #8e5f34 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gacha-idle.is-prism-idle {
+  gap: 24px;
+}
+
+.gacha-prism-note {
+  position: relative;
+  z-index: 2;
+  margin: 6px 0 -4px;
+  color: #6b577c;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+
+.gacha-deck.is-prism-deck {
+  isolation: isolate;
+}
+
+.gacha-prism-aura {
+  position: absolute;
+  inset: -26px -34px;
+  z-index: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 48% 50%,
+      rgba(148, 96, 188, 0.22) 0%,
+      rgba(207, 165, 86, 0.12) 40%,
+      rgba(132, 88, 160, 0) 72%
+    );
+  pointer-events: none;
+}
+
+.gacha-prism-ring {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  z-index: 0;
+  width: 118px;
+  height: 118px;
+  border: 1px solid rgba(154, 106, 192, 0.34);
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 5px rgba(242, 240, 233, 0.45),
+    inset 0 0 0 6px rgba(207, 165, 86, 0.28);
+  transition:
+    transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 300ms ease;
+}
+
+.gacha-deck.is-prism-deck .gacha-back-card {
+  z-index: 1;
+  border: 4px solid #f7f1e3;
+  color: #f6e0a8;
+  background:
+    radial-gradient(
+      circle at 28% 22%,
+      rgba(218, 178, 102, 0.26),
+      transparent 48%
+    ),
+    linear-gradient(145deg, #1d1229 0%, #331e4d 54%, #522e73 100%);
+  box-shadow:
+    0 0 0 1px rgba(188, 148, 86, 0.72),
+    0 6px 14px rgba(45, 24, 68, 0.2);
+  overflow: hidden;
+}
+
+.gacha-deck.is-prism-deck .gacha-back-card::before,
+.page-gacha.is-prism-mode .gacha-card-face.gacha-card-back::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(235, 202, 134, 0.36);
+  pointer-events: none;
+}
+
+.gacha-deck.is-prism-deck .gacha-back-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    130deg,
+    rgba(248, 226, 172, 0.14) 0%,
+    transparent 38%,
+    rgba(210, 168, 246, 0.1) 100%
+  );
+  pointer-events: none;
+}
+
+.gacha-deck.is-prism-deck .gacha-back-card .prism-icon,
+.page-gacha.is-prism-mode .gacha-card-back .prism-icon {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  color: #f4d998;
+  filter: drop-shadow(0 0 5px rgba(214, 166, 252, 0.42));
+}
+
+.gacha-deck.is-prism-deck.is-gathering .gacha-back-card {
+  opacity: 0;
+  transform: translate(0, 4px) rotate(14deg) scale(0.58);
+  transition:
+    opacity 300ms ease,
+    transform 340ms cubic-bezier(0.32, 0, 0.2, 1);
+  transition-delay: calc(var(--deck-index) * 24ms);
+}
+
+.gacha-deck.is-prism-deck.is-gathering .gacha-prism-ring {
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(90deg) scale(1.36);
+}
+
+.gacha-deck.is-prism-deck.is-gathering .gacha-prism-aura {
+  animation: gacha-prism-burst 360ms ease-out forwards;
+}
+
+.primary-action.is-prism-button {
+  position: relative;
+  overflow: hidden;
+  border-color: #6b418c;
+  color: #fffaf2;
+  background: linear-gradient(135deg, #4b2b68 0%, #764899 54%, #9560bc 100%);
+  box-shadow:
+    3px 3px 0 rgba(91, 54, 120, 0.26),
+    inset 0 1px 0 rgba(246, 224, 168, 0.34);
+}
+
+.primary-action.is-prism-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 240, 198, 0.28) 50%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  transition: transform 480ms ease;
+  pointer-events: none;
+}
+
+.primary-action.is-prism-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #3f2259 0%, #683c8b 54%, #8852b0 100%);
+  box-shadow:
+    4px 4px 0 rgba(91, 54, 120, 0.34),
+    inset 0 1px 0 rgba(246, 224, 168, 0.45);
+}
+
+.primary-action.is-prism-button:hover:not(:disabled)::after {
+  transform: translateX(120%);
+}
+
+.primary-action.is-prism-button .prism-icon {
+  color: #f6dc9b;
+}
+
+.gacha-dealing-hand.is-prism-dealing {
+  position: relative;
+}
+
+.gacha-prism-deal-beam {
+  position: absolute;
+  inset: var(--gacha-card-top-space) -24px -18px;
+  z-index: 0;
+  background: radial-gradient(
+    ellipse 64% 58% at 50% 48%,
+    rgba(148, 96, 188, 0.2) 0%,
+    rgba(216, 176, 98, 0.12) 42%,
+    transparent 74%
+  );
+  pointer-events: none;
+  animation: gacha-prism-beam-in 900ms ease-out both;
+}
+
+.page-gacha.is-prism-mode .gacha-card-face.gacha-card-back {
+  border: 5px solid #f7f1e3;
+  color: #f4d998;
+  background:
+    radial-gradient(
+      circle at 30% 24%,
+      rgba(218, 178, 102, 0.28),
+      transparent 48%
+    ),
+    linear-gradient(145deg, #1d1229 0%, #331e4d 54%, #522e73 100%);
+  box-shadow:
+    0 0 0 1px rgba(188, 148, 86, 0.72),
+    0 6px 14px rgba(45, 24, 68, 0.22);
+}
+
+.gacha-dealing-hand.is-prism-dealing.is-dealing .gacha-flip-card {
+  animation: gacha-prism-deal 300ms cubic-bezier(0.16, 0.84, 0.28, 1) both;
+  animation-delay: calc(var(--card-index) * 24ms);
+}
+
+.gacha-dealing-hand.is-prism-dealing.is-flipping .gacha-card-inner {
+  animation: gacha-prism-flip 340ms cubic-bezier(0.22, 0.78, 0.26, 1) both;
+  animation-delay: calc(var(--card-index) * 76ms);
+}
+
+.gacha-dealing-hand.is-prism-dealing.is-flipping .gacha-flip-card {
+  box-shadow:
+    3px 3px 0 rgba(132, 88, 160, 0.34),
+    0 0 16px rgba(188, 134, 228, 0.28);
+}
+
+.page-gacha.is-prism-mode .gacha-finish-button {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(127, 79, 158, 0.12) 18%,
+    #6e4391 68%,
+    #542f73 100%
+  );
+}
+
+.page-gacha.is-prism-mode .gacha-submit-row input:focus {
+  border-color: var(--ex-purple);
+  outline: 1px solid var(--ex-purple);
+}
+
+.page-gacha.is-prism-mode .gacha-submit-row .primary-action {
+  border-color: #6b418c;
+  background: linear-gradient(135deg, #563274, #7e4ea3);
+}
+
+.page-gacha.is-prism-mode .gacha-submit-row .primary-action:hover {
+  background: linear-gradient(135deg, #43245c, #6b3f8d);
+}
+
+.page-gacha.is-prism-mode .gacha-summary h2 {
+  color: #3f2556;
+}
+
+.page-gacha.is-prism-mode .gacha-new {
+  color: #5b2f80;
+  background: linear-gradient(
+    90deg,
+    rgba(247, 232, 255, 0.98) 0%,
+    rgba(255, 244, 210, 0.9) 56%,
+    rgba(255, 244, 210, 0) 100%
+  );
+}
+
+@keyframes gacha-prism-burst {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.96);
+  }
+  55% {
+    opacity: 0.95;
+    transform: scale(1.26);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes gacha-prism-beam-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  45% {
+    opacity: 0.85;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+}
+
+@keyframes gacha-prism-deal {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gacha-prism-flip {
+  0% {
+    transform: rotateY(0deg) scale(1);
+  }
+  50% {
+    transform: rotateY(90deg) scale(1.04);
+  }
+  100% {
+    transform: rotateY(180deg) scale(1);
+  }
 }
 
 .gacha-debug-dialog {
@@ -10165,7 +10617,8 @@ input:focus-visible {
     height: 24px;
   }
 
-  .cris-icon {
+  .cris-icon,
+  .corner-prism .prism-icon {
     width: 27px;
     height: 27px;
   }
@@ -10291,10 +10744,24 @@ input:focus-visible {
 
   .gacha-page-heading {
     padding-bottom: 8px;
+    gap: 10px;
   }
 
   .gacha-page-heading h1 {
     font-size: 27px;
+  }
+
+  .gacha-mode-switch {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .gacha-mode-switch .prism-icon,
+  .gacha-mode-switch .cris-icon {
+    width: 14px;
+    height: 14px;
   }
 
   .gacha-hand {
@@ -10988,6 +11455,10 @@ input:focus-visible {
   .trial-rule-kalpa-details,
   .trial-kalpa-surface .trial-debug-rule,
   .trial-kalpa-surface .trial-intro-actions,
+  .gacha-prism-aura,
+  .gacha-deck.is-prism-deck .gacha-back-card,
+  .gacha-deck.is-prism-deck .gacha-back-card::after,
+  .gacha-prism-deal-beam,
   .review-card {
     animation: none !important;
   }

@@ -1,4 +1,5 @@
 export const PRISM_STORAGE_KEY = "zigsaw.prism.v1";
+export const PRISM_UNLOCKED_STORAGE_KEY = "zigsaw.prism.unlocked.v1";
 
 export interface PrismStorage {
   getItem(key: string): string | null;
@@ -68,11 +69,25 @@ export class PrismStore implements PrismLedger {
     }
   }
 
+  hasEverObtained(): boolean {
+    if (this.load() > 0) {
+      return true;
+    }
+    try {
+      return this.storage.getItem(PRISM_UNLOCKED_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
   add(amount: number): number {
     const reward = Math.max(0, Math.floor(amount));
     const total = this.load() + reward;
     try {
       this.storage.setItem(PRISM_STORAGE_KEY, String(total));
+      if (reward > 0 || total > 0) {
+        this.storage.setItem(PRISM_UNLOCKED_STORAGE_KEY, "1");
+      }
     } catch {
       return total;
     }
@@ -85,6 +100,9 @@ export class PrismStore implements PrismLedger {
       : 0;
     try {
       this.storage.setItem(PRISM_STORAGE_KEY, String(next));
+      if (next > 0) {
+        this.storage.setItem(PRISM_UNLOCKED_STORAGE_KEY, "1");
+      }
     } catch {
       return next;
     }
@@ -98,6 +116,9 @@ export class PrismStore implements PrismLedger {
       return false;
     }
     try {
+      if (current > 0) {
+        this.storage.setItem(PRISM_UNLOCKED_STORAGE_KEY, "1");
+      }
       this.storage.setItem(
         PRISM_STORAGE_KEY,
         String(current - cost),

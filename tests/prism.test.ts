@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PRISM_STORAGE_KEY,
+  PRISM_UNLOCKED_STORAGE_KEY,
   PrismStore,
   calculateTrialPrismReward,
   type PrismStorage,
@@ -24,12 +25,17 @@ describe("prism currency store and trial rewards", () => {
     const store = new PrismStore(storage);
 
     expect(store.load()).toBe(0);
+    expect(store.hasEverObtained()).toBe(false);
     expect(store.add(2)).toBe(2);
+    expect(store.hasEverObtained()).toBe(true);
     expect(storage.getItem(PRISM_STORAGE_KEY)).toBe("2");
+    expect(storage.getItem(PRISM_UNLOCKED_STORAGE_KEY)).toBe("1");
     expect(store.spend(3)).toBe(false);
     expect(store.load()).toBe(2);
-    expect(store.spend(1)).toBe(true);
-    expect(store.load()).toBe(1);
+    expect(store.spend(2)).toBe(true);
+    expect(store.load()).toBe(0);
+    // Spending down to 0 preserves unlocked status for the Prism draw entry.
+    expect(store.hasEverObtained()).toBe(true);
     expect(store.set(5)).toBe(5);
     expect(store.load()).toBe(5);
   });

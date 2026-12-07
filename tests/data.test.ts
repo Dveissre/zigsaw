@@ -213,8 +213,8 @@ describe("static game data", () => {
         "public/data/char_sym_answer_compat.json",
       ),
     );
-    expect(composition.normal).toHaveLength(5094);
-    expect(composition.boss).toHaveLength(6459);
+    expect(composition.normal).toHaveLength(5097);
+    expect(composition.boss).toHaveLength(6465);
     expect(composition.words["2"]).toHaveLength(29125);
     expect(composition.words["3"]).toHaveLength(6858);
     expect(composition.words["4"]).toHaveLength(8341);
@@ -321,8 +321,8 @@ describe("static game data", () => {
         "public/data/char_sym_answer_compat.json",
       ),
     );
-    expect(assonance.normal).toHaveLength(2363);
-    expect(assonance.boss).toHaveLength(713);
+    expect(assonance.normal).toHaveLength(2364);
+    expect(assonance.boss).toHaveLength(714);
     expect(assonance.words["2"]).toHaveLength(28933);
     expect(assonance.words["3"]).toHaveLength(6586);
     expect(assonance.words["4"]).toHaveLength(7603);
@@ -496,7 +496,7 @@ describe("static game data", () => {
       ),
     );
     expect(gestalt.excludedComponents).toContain("𰀁");
-    expect(gestalt.pairs).toHaveLength(4500);
+    expect(gestalt.pairs).toHaveLength(4493);
     expect(
       gestalt.pairs.find(
         (pair) =>

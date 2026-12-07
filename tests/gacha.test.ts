@@ -6,6 +6,8 @@ import {
   GACHA_HAND_SIZE,
   GACHA_RARITY_WEIGHTS,
   GachaDrawer,
+  PRISM_FULL_ATLAS_RARITY_WEIGHTS,
+  PRISM_GACHA_COST,
   componentDrawWeights,
   gachaWordReward,
   type GachaCard,
@@ -236,5 +238,59 @@ describe("Gacha drawing", () => {
     expect(submission?.way).toEqual([1]);
     expect(submission?.remainingCards).toEqual([]);
     expect(drawer.hasPossibleWord(cards)).toBe(true);
+  });
+
+  it("guarantees an uncollected drawable component and its playable character in Prism draw", () => {
+    expect(PRISM_GACHA_COST).toBe(5);
+    const drawer = createDrawer();
+    // Mark N/R/SR components (1, 2, 3, 4) as collected; only UR symbolId 5 ("乙", used in "丁" = [1, 5]) remains.
+    const collected = new Set([1, 2, 3, 4]);
+    expect(
+      drawer
+        .uncollectedDrawableComponents(collected)
+        .map((item) => item.symbolId),
+    ).toEqual([5]);
+
+    const hand = drawer.drawGuaranteedNew(collected);
+    expect(hand).toHaveLength(GACHA_HAND_SIZE);
+    expect(hand.some((card) => card.symbolId === 5)).toBe(true);
+    expect(drawer.lastTrace?.guaranteedNewSymbolId).toBe(5);
+    const submission = drawer.findSubmission("丁", hand);
+    expect(submission).not.toBeNull();
+    expect(submission?.way).toContain(5);
+
+    // When every component is already collected, drawGuaranteedNew switches to high-rarity SR+ draw.
+    expect(PRISM_FULL_ATLAS_RARITY_WEIGHTS).toEqual({
+      N: 0,
+      R: 0,
+      SR: 0.55,
+      SSR: 0.27,
+      UR: 0.13,
+      XR: 0.05,
+    });
+    const allCollected = new Set([1, 2, 3, 4, 5]);
+    expect(drawer.uncollectedDrawableComponents(allCollected)).toEqual([]);
+    const fallbackHand = drawer.drawGuaranteedNew(allCollected);
+    expect(fallbackHand).toHaveLength(GACHA_HAND_SIZE);
+    expect(drawer.lastTrace?.guaranteedNewSymbolId).toBeUndefined();
+    expect(drawer.lastTrace?.highRarityFallback).toBe(true);
+    expect(
+      drawer.lastTrace?.decompositions.every(
+        (entry) =>
+          entry.rarity === "SR" ||
+          entry.rarity === "SSR" ||
+          entry.rarity === "UR" ||
+          entry.rarity === "XR",
+      ),
+    ).toBe(true);
+    expect(
+      drawer.lastTrace?.fillerCards.every(
+        (card) =>
+          card.rarity === "SR" ||
+          card.rarity === "SSR" ||
+          card.rarity === "UR" ||
+          card.rarity === "XR",
+      ),
+    ).toBe(true);
   });
 });

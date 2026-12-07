@@ -1835,7 +1835,7 @@ describe("advancement 6-8 progression and multi-answer collection recording", ()
     const primaryIds = new Set<TrialKalpaId>([
       "paragon",
       "ablation",
-      "bis",
+      "rubato",
     ]);
     const seenFirst = new Set<TrialKalpaId>();
     const seenSecond = new Set<TrialKalpaId>();
