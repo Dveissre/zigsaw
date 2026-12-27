@@ -264,10 +264,10 @@ describe("trial kalpa registry", () => {
 });
 
 describe("trial kalpa lifecycle and paragon mechanics", () => {
-  it("enters kalpa-intro on advancement 5 in preview mode, supports debug override, and respects rule exclusions", () => {
+  it("enters kalpa-intro on advancement 5 by default, supports debug override, and allows opting out via kalpaEnabled: false", () => {
     const data = createSyntheticData();
     const events: TrialSessionEvent[] = [];
-    const previewSession = new TrialSession(
+    const defaultSession = new TrialSession(
       data,
       trialSettings(5),
       (_state, event) => events.push(event),
@@ -276,17 +276,10 @@ describe("trial kalpa lifecycle and paragon mechanics", () => {
       () => {},
       null,
       trialRulesData,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      { testPreview: true },
     );
-    expect(previewSession.state.phase).toBe("kalpa-intro");
-    expect(previewSession.state.kalpaIds).toHaveLength(1);
-    const drawnKalpa = previewSession.state.kalpaIds[0];
+    expect(defaultSession.state.phase).toBe("kalpa-intro");
+    expect(defaultSession.state.kalpaIds).toHaveLength(1);
+    const drawnKalpa = defaultSession.state.kalpaIds[0];
     expect([
       "paragon",
       "ablation",
@@ -301,24 +294,24 @@ describe("trial kalpa lifecycle and paragon mechanics", () => {
       "inland-speech",
       "profundity",
     ]).toContain(drawnKalpa);
-    expect(previewSession.state.forcedKalpaId).toBeNull();
+    expect(defaultSession.state.forcedKalpaId).toBeNull();
 
     const overrideTarget: TrialKalpaId =
       drawnKalpa === "profundity" ? "paragon" : "profundity";
-    previewSession.setKalpaOverride(overrideTarget);
-    expect(previewSession.state.kalpaIds).toEqual([overrideTarget]);
-    expect(previewSession.state.forcedKalpaId).toBe(overrideTarget);
+    defaultSession.setKalpaOverride(overrideTarget);
+    expect(defaultSession.state.kalpaIds).toEqual([overrideTarget]);
+    expect(defaultSession.state.forcedKalpaId).toBe(overrideTarget);
     expect(events.at(-1)).toBe("kalpa");
 
-    previewSession.setKalpaOverride(null);
-    expect(previewSession.state.kalpaIds).toEqual([drawnKalpa]);
-    expect(previewSession.state.forcedKalpaId).toBeNull();
+    defaultSession.setKalpaOverride(null);
+    expect(defaultSession.state.kalpaIds).toEqual([drawnKalpa]);
+    expect(defaultSession.state.forcedKalpaId).toBeNull();
 
-    previewSession.proceedFromKalpaIntro();
-    expect(previewSession.state.phase).toBe("stage-intro");
-    expect(previewSession.state.stage).toBe(1);
+    defaultSession.proceedFromKalpaIntro();
+    expect(defaultSession.state.phase).toBe("stage-intro");
+    expect(defaultSession.state.stage).toBe(1);
 
-    const releaseSession = new TrialSession(
+    const disabledKalpaSession = new TrialSession(
       data,
       trialSettings(5),
       () => {},
@@ -327,11 +320,18 @@ describe("trial kalpa lifecycle and paragon mechanics", () => {
       () => {},
       null,
       trialRulesData,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { kalpaEnabled: false },
     );
-    expect(releaseSession.state.phase).toBe("stage-intro");
-    expect(releaseSession.state.kalpaIds).toEqual([]);
+    expect(disabledKalpaSession.state.phase).toBe("stage-intro");
+    expect(disabledKalpaSession.state.kalpaIds).toEqual([]);
 
-    const levelFourPreview = new TrialSession(
+    const levelFourSession = new TrialSession(
       data,
       trialSettings(4),
       () => {},
@@ -340,16 +340,9 @@ describe("trial kalpa lifecycle and paragon mechanics", () => {
       () => {},
       null,
       trialRulesData,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      { testPreview: true },
     );
-    expect(levelFourPreview.state.phase).toBe("stage-intro");
-    expect(levelFourPreview.state.kalpaIds).toEqual([]);
+    expect(levelFourSession.state.phase).toBe("stage-intro");
+    expect(levelFourSession.state.kalpaIds).toEqual([]);
     expect(
       calculateTrialCrisReward({
         advancement: 5,

@@ -2949,7 +2949,6 @@
       "id": "apophasis",
       "name": "遮诠",
       "english": "Apophasis",
-      "previewOnly": true,
       "description": {
         "public": "题目会出现一张被减汉字与一张减数卡片。\n将两者相减，并与其他部件卡片组成答案。",
         "debug": "道中显示 D、负数卡 -E 与剩余部件 C；守幕跨两个答案选取两组互不重叠的 S'，各自替换为 D 与负数卡 -E。",
@@ -3041,7 +3040,6 @@
       "id": "zoetrope",
       "name": "西洋镜",
       "english": "Zoetrope",
-      "previewOnly": true,
       "description": {
         "public": "所有卡片分为两批交替翻黑。",
         "debug": "开局随机分成大小差不超过 1 的两批并遮挡其中一批；每累计有效答题 1.5 秒交替一次。BOSS 中已消耗淡出的卡不参与黑幕翻盖。",

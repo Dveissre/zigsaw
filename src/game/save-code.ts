@@ -8,6 +8,7 @@ import {
   PRISM_UNLOCKED_STORAGE_KEY,
 } from "./prism";
 import {
+  REDEEM_CODES,
   REDEEMED_CODES_STORAGE_KEY,
   readRedeemedCodes,
 } from "./redeem";
@@ -813,10 +814,19 @@ export function applyCompactSaveState(
     "zigsaw.cris.v1": String(integer(state.cris)),
     [PRISM_STORAGE_KEY]: String(integer(state.prism)),
   };
+  const redeemedPrismCode = state.redeemedCodes.some((code) => {
+    const normalized = code.trim().toUpperCase();
+    return REDEEM_CODES.some(
+      (entry) =>
+        entry.code.toUpperCase() === normalized &&
+        Boolean(entry.reward.prism && entry.reward.prism > 0),
+    );
+  });
   if (
     integer(state.prism) > 0 ||
     state.trialHighestCleared >= 3 ||
-    (state.trialPerfectMask & ~1) !== 0
+    (state.trialPerfectMask & ~1) !== 0 ||
+    redeemedPrismCode
   ) {
     archiveData[PRISM_UNLOCKED_STORAGE_KEY] = "1";
   }

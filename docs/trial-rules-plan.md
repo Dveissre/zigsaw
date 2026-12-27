@@ -3,8 +3,8 @@
 ## 状态与来源
 
 - 状态：数据层 v3 已落地。
-  - **正式页（`/`）**：已上线 32 条活动制限与进阶 0–4（含无制限、四分法、急板、失与得、拾级、指差确认、三秋树、化约论、预制件、构词法、复沓、通配符、枝指、茁轧、格式塔、短视、盲视、简赅、繁缛、半韵法、失韵法、五个奇境变体、五个厄境变体与回声室）。
-  - **预览页（`/test/`）**：在正式页基础上额外开放 2 条 `previewOnly` 制限（`apophasis` 遮诠 / 3★、`zoetrope` 西洋镜 / 2★），以及进阶 5 与全局**劫灰（Kalpa）**系统；劫灰系统详见独立说明书 [trial-kalpas-plan.md](trial-kalpas-plan.md)。
+  - **正式页（`/`）**：已上线全部 34 条活动制限（含 `apophasis` 遮诠 / 3★、`zoetrope` 西洋镜 / 2★，及 `prefabrication` 预制件连续子序列规避）与进阶 0–8、全局**劫灰（Kalpa）**系统；劫灰系统详见独立说明书 [trial-kalpas-plan.md](trial-kalpas-plan.md)。
+  - **预览页（`/test/`）**：当前与正式页功能一致，保留 `data-preview-test` 通道用于后续新机制前瞻验证。
 - 2026-11-05 补充意见中的 `selcouth` 已实装；
   `fugue` 实装后因双题槽 UI 无法稳定兼顾桌面与手机端而归档；
   `multiexposure` 实装后因生态位与预制件重复、偏重辨形而退役归档。
@@ -22,14 +22,14 @@
 - 2026-11-03 原始意见表是 GB18030/GBK；归档文件保持原样，并另存一份
   UTF-8 BOM 安全副本。2026-11-05 原件本身是 UTF-8 BOM。正式数据、计划与
   报告统一使用 UTF-8。
-- 当前运行时规则共 **34 条**（32 条正式 + 2 条 `/test/` 预览）：
+- 当前运行时规则共 **34 条**（全部已上线正式页 `/`）：
   `unrestricted`、`tetrarchy`、`presto`、`reschedule`、`inspissation`、
   `byland-water`、`byland-herb`、`byland-mount`、`byland-people`、`byland-speech`、
   `outland-water`、`outland-herb`、`outland-mount`、`outland-people`、`outland-speech`、
   `nuncupation`、`abscission`、`reductionism`、`prefabrication`、`composition`、
   `assonance`、`dissonance`、`wildcard`、`polydactyly`、`selcouth`、`gestalt`、
   `repetend`、`minimalism`、`myopia`、`compages`、`aphantasia`、`hallraum`、
-  `apophasis`（预览）、`zoetrope`（预览）。
+  `apophasis`、`zoetrope`。
 
 ## 规则目录原则
 
@@ -280,12 +280,12 @@ answerDetails[]
 | `assonance` | 半韵法 | 3 | 已实现：隐藏复沓标识的词组题 |
 | `dissonance` | 失韵法 | 3 | 已实现：移除复沓卡，按来源字着色 |
 
-### 批次 8：`/test/` 预览新规则
+### 批次 8：新规则（已迁入正式页）
 
 | ID | 显示名 | 星级 | 主要内容 |
 | --- | --- | ---: | --- |
-| `apophasis` | 遮诠 | 3 | 已实现（`previewOnly`）：被减汉字 + 负数减数卡，相减后与其余卡组字 |
-| `zoetrope` | 西洋镜 | 2 | 已实现（`previewOnly`）：全部卡片分为两批，每 1.5 秒交替翻黑 |
+| `apophasis` | 遮诠 | 3 | 已上线：被减汉字 + 负数减数卡，相减后与其余卡组字 |
+| `zoetrope` | 西洋镜 | 2 | 已上线：全部卡片分为两批，每 1.5 秒交替翻黑 |
 
 ### 退役规则
 
@@ -777,17 +777,17 @@ Outland: Massif、Outland: Middangeard、Outland: Babel。
 - 五类候选池已确认满足可生成性：共有 1754 条基础部件 + 干扰类别的复合
   方式。当前运行时按真实拆法动态建立索引，并已在五类测试页完成基础渲染检查。
 
-### 遮诠 / Apophasis / 3 星（`/test/` 预览）
+### 遮诠 / Apophasis / 3 星
 
-- 状态：已实现（`previewOnly: true`），当前仅在 `/test/` 预览页进入随机池与调试选择器。
+- 状态：已上线正式页 `/`（已移除 `previewOnly` 门控）。
 - 公开说明：题目会出现一张被减汉字与一张减数卡片。将两者相减，并与其他部件卡片组成答案。
 - 道中生成：答案至少 3 部件（3–9 部件按 `30:45:17:6:1.5:0.4:0.1` 加权），把答案拆法 $S$ 分为 $S' + C$（$|S'| \ge 2$）；从通规一至三级可渲染汉字中寻找被减字 $D = S' + E$，满足减数 $|E| = 1$、$E \notin S'$ 且 $E \notin C$，且 $S'$ 不能同时为 $S$ 与 $D$ 的完全相同连续子序列。题面显示被减字 $D$、负数减数卡 $-E$（朱红视觉）与剩余部件卡 $C$；同幕内被减字 $D$ 去重。
 - 守幕生成：选两个 2–6 部件答案（原始合计 6–10 部件），跨两个答案选取两组互不重叠的 $S'$，各自替换为一对被减字 $D$ 与负数减数卡 $-E$。两组减数 $-E$ 允许相同，并绑定各自对应的 $D$；当对应的 $D$ 的内部部件全部被答案消费后，绑定的负数卡 $-E$ 同步淡出。
 - 判题：按每个 $D$ 内部隐藏的原始部件 $S'$ 参与答案兼容层判题；$-E$ 本身仅作减法提示卡，随对应 $D$ 消费完成而退出。
 
-### 西洋镜 / Zoetrope / 2 星（`/test/` 预览）
+### 西洋镜 / Zoetrope / 2 星
 
-- 状态：已实现（`previewOnly: true`），当前仅在 `/test/` 预览页进入随机池与调试选择器。
+- 状态：已上线正式页 `/`（已移除 `previewOnly` 门控）。
 - 公开说明：所有卡片分为两批交替翻黑。
 - 题池与时限：复用默认 2–10 部件题池（守幕两字合计 6–8 部件），道中 30 秒、守幕 90 秒（叠加进阶一二星倍率）。
 - 遮挡机制：开局将题面全部卡片随机均分为大小差不超过 1 的两批（奇数张时随机取 $\lfloor N/2 \rfloor$ 或 $\lceil N/2 \rceil$），进入关卡时首批直接为已翻黑状态（无开场延迟）；之后每累计有效答题 1.5 秒，同时解除当前批遮挡并翻黑另一批，形成每次仅见一半的交替闪烁效果。
@@ -797,8 +797,7 @@ Outland: Massif、Outland: Middangeard、Outland: Babel。
 
 ### 仍待决
 
-- 进阶 5 与全部 12 项劫灰系统目前仅开放于 `/test/` 预览页的调试通道（已关闭正常进入），2 条预览制限（`apophasis`、`zoetrope`）仅开放于 `/test/` 预览页，待完整验收后再迁入 `/` 正式页。
-- 进阶 6–7 的高阶机制尚未设计；当前配置层沿用进阶 5 作为内部回退，但在正式页与预览页 UI 均保持“尚未开放”。
+- 进阶 5–8、全部 12 项劫灰系统与 `apophasis`、`zoetrope` 已正式迁入 `/` 主站；进阶 9 仍保留为预留空位（“尚未开放”）。
 - 劫灰系统完整说明与测试验收口径见 [trial-kalpas-plan.md](trial-kalpas-plan.md)。
 - 当前 34 条运行时规则没有记录在案、会阻塞试炼生成或判题的已知缺陷。
   新发现问题应进入 `docs/handoff/bugfix.md` 或对应 feature 文档，不再把

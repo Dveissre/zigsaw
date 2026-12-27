@@ -2,7 +2,7 @@
   "format": "zigsaw-composition-words/1",
   "sourceHash": "038b7a35cb8abcc15b2d5897844404033f567402ee30dcf4bbb19bdd8c141cb6",
   "excludedHash": "bd1015336ca25360f5792d88068ffef5b29ed196d6d860f33a7da96ed7a45e1f",
-  "symbolHash": "055d2ccee326a490cbee5a10ea8278c80c9a1cd7c7d892804b52ca4d6c900d2a",
+  "symbolHash": "a31b265f65a0dd428c68f97c4b88145e64741f50d36748443b256125a71cc98b",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "weighting": "per candidate pool: 1 / geometric mean of character occurrences within that generated pool",
   "words": {

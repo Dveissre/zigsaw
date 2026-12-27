@@ -113,6 +113,41 @@ export interface GachaSubmission {
   usedUids: number[];
 }
 
+export interface GachaSummaryCardEntry {
+  card: GachaCard;
+  isNew: boolean;
+}
+
+export function orderGachaSummaryCards(
+  obtainedCards: readonly GachaCard[],
+  newComponentIds: ReadonlySet<number>,
+  prioritizeNew = false,
+): GachaSummaryCardEntry[] {
+  const sorted = [...obtainedCards].sort(
+    (left, right) =>
+      GACHA_RARITIES.indexOf(right.rarity) -
+        GACHA_RARITIES.indexOf(left.rarity) ||
+      left.symbolId - right.symbolId,
+  );
+  const markedNewSymbols = new Set<number>();
+  const entries: GachaSummaryCardEntry[] = sorted.map((card) => {
+    const isNew =
+      newComponentIds.has(card.symbolId) &&
+      !markedNewSymbols.has(card.symbolId);
+    if (isNew) {
+      markedNewSymbols.add(card.symbolId);
+    }
+    return { card, isNew };
+  });
+  if (!prioritizeNew) {
+    return entries;
+  }
+  return [
+    ...entries.filter((entry) => entry.isNew),
+    ...entries.filter((entry) => !entry.isNew),
+  ];
+}
+
 const bagKey = (symbolIds: number[]): string =>
   [...symbolIds].sort((left, right) => left - right).join(",");
 

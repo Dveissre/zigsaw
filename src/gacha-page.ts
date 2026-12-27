@@ -5,12 +5,11 @@ import {
 } from "./game/atlas";
 import { CollectionStore } from "./game/collection";
 import { CrisStore } from "./game/cris";
-import { PrismStore } from "./game/prism";
 import {
-  bestStandardChallengeScore,
-  LocalRecordStore,
-} from "./game/records";
-import { trialModeEntryUnlocked } from "./game/trial-advancement";
+  PRISM_EXCHANGE_CRIS_COST,
+  PrismStore,
+  exchangeCrisForPrism,
+} from "./game/prism";
 import {
   externalCharacterMeta,
   loadGameData,
@@ -18,10 +17,10 @@ import {
 } from "./game/data";
 import {
   GACHA_COST,
-  GACHA_RARITIES,
   GachaDrawer,
   PRISM_GACHA_COST,
   gachaWordReward,
+  orderGachaSummaryCards,
   type GachaCard,
   type GachaDrawTrace,
 } from "./game/gacha";
@@ -39,6 +38,7 @@ import {
 import {
   createGachaTutorialDialog,
   GACHA_TUTORIAL_TRIGGER_MARKUP,
+  syncGachaTutorialDialog,
 } from "./ui/gacha-tutorial";
 
 const root = document.querySelector<HTMLDivElement>("#app");
@@ -51,7 +51,6 @@ const appRoot = root;
 const appBaseUrl = new URL("../", document.baseURI).href;
 const cris = new CrisStore();
 const prism = new PrismStore();
-const records = new LocalRecordStore();
 const collection = new CollectionStore();
 let debugUnlocked = isDebugUnlocked();
 const tutorialDialog = createGachaTutorialDialog();
@@ -128,17 +127,7 @@ function isPrismMode(): boolean {
 }
 
 function canAccessPrismDraw(): boolean {
-  if (debugUnlocked) {
-    return true;
-  }
-  const scores = {
-    standard: bestStandardChallengeScore(records, "standard"),
-    expert: bestStandardChallengeScore(records, "expert"),
-  };
-  return (
-    trialModeEntryUnlocked(scores, false) &&
-    prism.hasEverObtained()
-  );
+  return debugUnlocked || prism.hasEverObtained();
 }
 
 function collectedComponentIds(): Set<number> {
@@ -546,6 +535,26 @@ function renderLoading(): void {
   );
 }
 
+function prismExchangeMarkup(): string {
+  const crisBalance = cris.load();
+  const canExchange = crisBalance >= PRISM_EXCHANGE_CRIS_COST;
+  return `
+    <section class="gacha-prism-exchange" data-prism-exchange aria-label="分光水晶兑换聚光棱镜">
+      <div class="gacha-prism-exchange-info">
+        <div class="gacha-prism-exchange-rate">
+          <span class="gacha-exchange-token is-cris">${crisIconMarkup()}<strong>${PRISM_EXCHANGE_CRIS_COST}</strong></span>
+          <svg class="gacha-exchange-arrow" viewBox="0 0 24 16" aria-hidden="true">
+            <path d="M2 8h19M15 3l6 5-6 5"></path>
+          </svg>
+          <span class="gacha-exchange-token is-prism">${prismIconMarkup()}<strong>1</strong></span>
+        </div>
+        <span class="gacha-prism-exchange-balance" data-prism-exchange-cris>持有 ${crisIconMarkup()}<strong>${crisBalance}</strong></span>
+      </div>
+      <button class="gacha-prism-exchange-button" type="button" data-prism-exchange-submit ${canExchange ? "" : "disabled"}>兑换</button>
+    </section>
+  `;
+}
+
 function renderIdle(): void {
   phase = "idle";
   const prismMode = isPrismMode();
@@ -570,25 +579,40 @@ function renderIdle(): void {
         ${scattered}
         ${prismMode ? '<span class="gacha-prism-aura"></span><span class="gacha-prism-ring"></span>' : ""}
       </div>
-      ${
-        prismMode
-          ? `<p class="gacha-prism-note" data-gacha-prism-note>${
-              allCollected
-                ? "部件图鉴已全收录 · 已切换为高稀有度抽选（最低 SR）"
-                : `必定包含未收录部件 · 当前余 ${uncollectedCount} 枚未收录`
-            }</p>`
-          : ""
-      }
-      <button class="primary-action gacha-draw-button ${prismMode ? "is-prism-button" : ""}" type="button" data-gacha-start ${canDraw ? "" : "disabled"}>
-        ${drawButtonLabel}
-      </button>
+      <div class="gacha-idle-action-group">
+        <button class="primary-action gacha-draw-button ${prismMode ? "is-prism-button" : ""}" type="button" data-gacha-start ${canDraw ? "" : "disabled"}>
+          ${drawButtonLabel}
+        </button>
+        ${
+          prismMode
+            ? `<p class="gacha-prism-note" data-gacha-prism-note>${
+                allCollected
+                  ? "部件图鉴已全收录 · 已切换为高稀有度抽选（最低 SR）"
+                  : `当前余 ${uncollectedCount} 枚未收录`
+              }</p>`
+            : ""
+        }
+      </div>
       ${feedback ? `<p class="gacha-feedback">${escapeHtml(feedback)}</p>` : ""}
+      ${prismMode ? prismExchangeMarkup() : ""}
     </div>
   `);
   appRoot
     .querySelector<HTMLButtonElement>("[data-gacha-start]")
     ?.addEventListener("click", () => {
       void startDraw();
+    });
+  appRoot
+    .querySelector<HTMLButtonElement>("[data-prism-exchange-submit]")
+    ?.addEventListener("click", () => {
+      const result = exchangeCrisForPrism(cris, prism, 1);
+      if (!result.ok) {
+        feedback = "Cris 不足";
+        renderIdle();
+        return;
+      }
+      feedback = "";
+      renderIdle();
     });
 }
 
@@ -663,15 +687,13 @@ function renderSummary(): void {
     (total, entry) => total + entry.reward,
     0,
   );
-  const sortedCards = [...obtainedCards].sort(
-    (left, right) =>
-      GACHA_RARITIES.indexOf(right.rarity) -
-        GACHA_RARITIES.indexOf(left.rarity) ||
-      left.symbolId - right.symbolId,
-  );
-  const markedNewSymbols = new Set<number>();
-  const hasObtainedCards = sortedCards.length > 0;
   const prismMode = isPrismMode();
+  const summaryEntries = orderGachaSummaryCards(
+    obtainedCards,
+    newComponentIds,
+    prismMode,
+  );
+  const hasObtainedCards = summaryEntries.length > 0;
   const balance = prismMode ? prism.load() : cris.load();
   const cost = prismMode ? PRISM_GACHA_COST : GACHA_COST;
   const canDrawAgain = balance >= cost;
@@ -689,22 +711,9 @@ function renderSummary(): void {
       <div class="gacha-summary-cards ${hasObtainedCards ? "" : "is-empty"}" aria-label="本次抽到的部件卡">
         ${
           hasObtainedCards
-            ? sortedCards
-                .map((card, index) =>
-                  (() => {
-                    const isNew =
-                      newComponentIds.has(card.symbolId) &&
-                      !markedNewSymbols.has(card.symbolId);
-                    if (isNew) {
-                      markedNewSymbols.add(card.symbolId);
-                    }
-                    return frontCardMarkup(
-                      card,
-                      index,
-                      false,
-                      isNew,
-                    );
-                  })(),
+            ? summaryEntries
+                .map(({ card, isNew }, index) =>
+                  frontCardMarkup(card, index, false, isNew),
                 )
                 .join("")
             : '<span class="atlas-component-card is-locked gacha-summary-locked-card" role="img" aria-label="未获得部件"></span>'
@@ -1059,6 +1068,7 @@ document.addEventListener("click", (event) => {
   ) {
     return;
   }
+  syncGachaTutorialDialog(tutorialDialog, prism.hasEverObtained());
   tutorialDialog.showModal();
 });
 

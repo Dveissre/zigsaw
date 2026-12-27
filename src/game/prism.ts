@@ -1,5 +1,37 @@
 export const PRISM_STORAGE_KEY = "zigsaw.prism.v1";
 export const PRISM_UNLOCKED_STORAGE_KEY = "zigsaw.prism.unlocked.v1";
+export const PRISM_EXCHANGE_CRIS_COST = 800;
+
+export interface CrisSpender {
+  spend(amount: number): boolean;
+}
+
+export interface PrismExchangeResult {
+  readonly ok: boolean;
+  readonly crisSpent: number;
+  readonly prismGained: number;
+}
+
+export function exchangeCrisForPrism(
+  cris: CrisSpender,
+  prism: PrismLedger,
+  count = 1,
+): PrismExchangeResult {
+  const quantity = Number.isInteger(count) ? Math.max(0, count) : 0;
+  if (quantity <= 0) {
+    return { ok: false, crisSpent: 0, prismGained: 0 };
+  }
+  const totalCost = PRISM_EXCHANGE_CRIS_COST * quantity;
+  if (!cris.spend(totalCost)) {
+    return { ok: false, crisSpent: 0, prismGained: 0 };
+  }
+  prism.add(quantity);
+  return {
+    ok: true,
+    crisSpent: totalCost,
+    prismGained: quantity,
+  };
+}
 
 export interface PrismStorage {
   getItem(key: string): string | null;
@@ -71,6 +103,11 @@ export class PrismStore implements PrismLedger {
 
   hasEverObtained(): boolean {
     if (this.load() > 0) {
+      try {
+        this.storage.setItem(PRISM_UNLOCKED_STORAGE_KEY, "1");
+      } catch {
+        // Ignore storage quota errors while backfilling unlock flag.
+      }
       return true;
     }
     try {

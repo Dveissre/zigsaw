@@ -10,6 +10,7 @@ import {
   PRISM_GACHA_COST,
   componentDrawWeights,
   gachaWordReward,
+  orderGachaSummaryCards,
   type GachaCard,
 } from "../src/game/gacha";
 
@@ -292,5 +293,38 @@ describe("Gacha drawing", () => {
           card.rarity === "XR",
       ),
     ).toBe(true);
+  });
+
+  it("places NEW cards strictly first in Prism summary while preserving rarity order", () => {
+    const obtained: GachaCard[] = [
+      { uid: 1, symbolId: 10, rarity: "XR" },
+      { uid: 2, symbolId: 2, rarity: "N" },
+      { uid: 3, symbolId: 5, rarity: "SR" },
+      { uid: 4, symbolId: 2, rarity: "N" },
+      { uid: 5, symbolId: 8, rarity: "UR" },
+    ];
+    const newIds = new Set([2, 5]);
+
+    const normalOrdered = orderGachaSummaryCards(obtained, newIds, false);
+    expect(
+      normalOrdered.map((entry) => [entry.card.symbolId, entry.isNew]),
+    ).toEqual([
+      [10, false],
+      [8, false],
+      [5, true],
+      [2, true],
+      [2, false],
+    ]);
+
+    const prismOrdered = orderGachaSummaryCards(obtained, newIds, true);
+    expect(
+      prismOrdered.map((entry) => [entry.card.symbolId, entry.isNew]),
+    ).toEqual([
+      [5, true],
+      [2, true],
+      [10, false],
+      [8, false],
+      [2, false],
+    ]);
   });
 });

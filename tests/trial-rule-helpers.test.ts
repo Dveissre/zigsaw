@@ -107,21 +107,31 @@ describe("trial rule helpers", () => {
     expect(rules.rules[ids[5]].stars).toBe(2);
   });
 
-  it("gates previewOnly rules such as apophasis and zoetrope behind testPreview", () => {
+  it("includes apophasis and zoetrope in the main pool and still gates previewOnly rules behind testPreview", () => {
     const prodRuns = Array.from({ length: 120 }, (_, seed) =>
       chooseTrialStageRuleIds(rules, seededRandom(seed + 1)),
     );
-    expect(prodRuns.flat()).not.toContain("apophasis");
-    expect(prodRuns.flat()).not.toContain("zoetrope");
+    expect(prodRuns.map((ids) => ids[6])).toContain("apophasis");
+    expect(
+      prodRuns.flatMap((ids) => [ids[3], ids[4], ids[5]]),
+    ).toContain("zoetrope");
 
-    const previewRuns = Array.from({ length: 120 }, (_, seed) =>
-      chooseTrialStageRuleIds(rules, seededRandom(seed + 1), {
+    const previewTaggedRules = {
+      ...rules,
+      rules: {
+        ...rules.rules,
+        apophasis: { ...rules.rules.apophasis, previewOnly: true },
+      },
+    };
+    const gatedProdRuns = Array.from({ length: 120 }, (_, seed) =>
+      chooseTrialStageRuleIds(previewTaggedRules, seededRandom(seed + 1)),
+    );
+    expect(gatedProdRuns.flat()).not.toContain("apophasis");
+    const gatedPreviewRuns = Array.from({ length: 120 }, (_, seed) =>
+      chooseTrialStageRuleIds(previewTaggedRules, seededRandom(seed + 1), {
         testPreview: true,
       }),
     );
-    expect(previewRuns.map((ids) => ids[6])).toContain("apophasis");
-    expect(
-      previewRuns.flatMap((ids) => [ids[3], ids[4], ids[5]]),
-    ).toContain("zoetrope");
+    expect(gatedPreviewRuns.map((ids) => ids[6])).toContain("apophasis");
   });
 });

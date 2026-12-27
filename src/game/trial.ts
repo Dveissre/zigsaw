@@ -814,7 +814,7 @@ export class TrialSession {
       settings.includeSupplementaryChars;
     this.pausePenalty = pausePenalty;
     this.testPreview = Boolean(options.testPreview);
-    const kalpaEnabled = options.kalpaEnabled ?? this.testPreview;
+    const kalpaEnabled = options.kalpaEnabled ?? true;
     this.onEncounter = onEncounter;
     this.crisLedger = crisLedger;
     this.rules = rules;
@@ -3341,7 +3341,7 @@ export class TrialSession {
                 new Set([choice.char]),
                 this.usedPrefabricationHints,
                 choice.char,
-                this.testPreview ? [way] : undefined,
+                [way],
               ).length > 0) &&
             (!usesApophasis ||
               this.apophasisOptionsForWay(
@@ -3548,7 +3548,7 @@ export class TrialSession {
         new Set([answerChar]),
         this.usedPrefabricationHints,
         answerChar,
-        this.testPreview ? [way] : undefined,
+        [way],
       ),
       this.random,
     );
@@ -5586,7 +5586,7 @@ export class TrialSession {
       new Set(expectedAnswers),
       this.usedPrefabricationHints,
       undefined,
-      this.testPreview ? ways : undefined,
+      ways,
     );
     const combinations: Array<
       [

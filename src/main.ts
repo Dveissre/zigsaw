@@ -4116,10 +4116,6 @@ function trialDebugRuleSelectorMarkup(
       `,
     )
     .join("");
-  const showKalpaOverride =
-    previewTestPage ||
-    trial.state.kalpaIds.length > 0 ||
-    trial.state.forcedKalpaIds.some(Boolean);
   const kalpaSlotCount = Math.max(
     1,
     trial.state.kalpaIds.length,
@@ -4151,30 +4147,19 @@ function trialDebugRuleSelectorMarkup(
         <span>DEBUG</span>
         <strong id="trial-debug-rule-title">覆写</strong>
       </div>
-      ${
-        showKalpaOverride
-          ? `<div class="trial-debug-rule-controls">
-              <div class="trial-debug-rule-row">
-                <label for="trial-debug-rule-select">制限</label>
-                <select id="trial-debug-rule-select" data-trial-rule-override>
-                  <option value="" ${
-                    trial.state.forcedRuleId === null
-                      ? "selected"
-                      : ""
-                  }>默认</option>
-                  ${options}
-                </select>
-              </div>${kalpaOverrideRows}
-            </div>`
-          : `<select data-trial-rule-override>
-              <option value="" ${
-                trial.state.forcedRuleId === null
-                  ? "selected"
-                  : ""
-              }>默认</option>
-              ${options}
-            </select>`
-      }
+      <div class="trial-debug-rule-controls">
+        <div class="trial-debug-rule-row">
+          <label for="trial-debug-rule-select">制限</label>
+          <select id="trial-debug-rule-select" data-trial-rule-override>
+            <option value="" ${
+              trial.state.forcedRuleId === null
+                ? "selected"
+                : ""
+            }>默认</option>
+            ${options}
+          </select>
+        </div>${kalpaOverrideRows}
+      </div>
     </section>
   `;
 }
@@ -5703,7 +5688,7 @@ function startTrial(settings: GameSettings): void {
     trialRuntimeData.wordAnswers,
     {
       testPreview: previewTestPage,
-      kalpaEnabled: previewTestPage,
+      kalpaEnabled: true,
     },
   );
   renderTrial(trialSession);

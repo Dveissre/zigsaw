@@ -2,7 +2,7 @@
   "format": "zigsaw-assonance-words/1",
   "sourceHash": "038b7a35cb8abcc15b2d5897844404033f567402ee30dcf4bbb19bdd8c141cb6",
   "excludedHash": "62c20d2e8b183d2137a40ecac00f2e3fb247bd9a575b785b4d7333aa5e2d884a",
-  "symbolHash": "055d2ccee326a490cbee5a10ea8278c80c9a1cd7c7d892804b52ca4d6c900d2a",
+  "symbolHash": "a31b265f65a0dd428c68f97c4b88145e64741f50d36748443b256125a71cc98b",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "weighting": "per candidate pool: 1 / geometric mean of character occurrences within that generated pool",
   "words": {

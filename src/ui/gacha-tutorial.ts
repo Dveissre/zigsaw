@@ -1,5 +1,5 @@
-import { crisIconMarkup } from "./cris";
-import { GACHA_COST } from "../game/gacha";
+import { crisIconMarkup, prismIconMarkup } from "./cris";
+import { GACHA_COST, PRISM_GACHA_COST } from "../game/gacha";
 
 export const GACHA_TUTORIAL_TRIGGER_MARKUP = `
   <button
@@ -157,6 +157,31 @@ export function createGachaTutorialDialog(): HTMLDialogElement {
               </p>
             </section>
 
+            <section class="tutorial-section" data-gacha-tutorial-prism hidden>
+              <header class="tutorial-section-heading">
+                <span>04</span>
+                <h3>聚光</h3>
+              </header>
+              <div class="gacha-tutorial-draw is-prism" aria-hidden="true">
+                <div class="gacha-tutorial-price is-prism">
+                  <span class="tutorial-cris-mark">${prismIconMarkup()}</span>
+                  <strong>${PRISM_GACHA_COST}</strong>
+                </div>
+                <span class="gacha-tutorial-equals"><i></i><i></i></span>
+                <div class="gacha-tutorial-deck">
+                  <span class="gacha-tutorial-back is-prism">${prismIconMarkup()}</span>
+                  <span class="gacha-tutorial-back is-prism">${prismIconMarkup()}</span>
+                  <span class="gacha-tutorial-back is-prism">${prismIconMarkup()}</span>
+                </div>
+              </div>
+              <p class="tutorial-copy">
+                消耗 <span class="tutorial-inline-prism">${prismIconMarkup()}<b>${PRISM_GACHA_COST}</b></span> 进行聚光抽选，必定包含至少 1 枚未收录部件。
+              </p>
+              <p class="tutorial-copy">
+                全收集后，将转为高稀有度抽选。
+              </p>
+            </section>
+
             <div class="tutorial-return-row">
               <button type="button" data-gacha-tutorial-return>返回</button>
             </div>
@@ -209,4 +234,16 @@ export function createGachaTutorialDialog(): HTMLDialogElement {
   });
 
   return dialog;
+}
+
+export function syncGachaTutorialDialog(
+  dialog: HTMLDialogElement,
+  prismUnlocked: boolean,
+): void {
+  const section = dialog.querySelector<HTMLElement>(
+    "[data-gacha-tutorial-prism]",
+  );
+  if (section) {
+    section.hidden = !prismUnlocked;
+  }
 }

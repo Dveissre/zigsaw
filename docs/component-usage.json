@@ -69,8 +69,8 @@
     {
       "symbolId": 49,
       "name": "丷",
-      "count": 499,
-      "charCount": 423
+      "count": 500,
+      "charCount": 424
     },
     {
       "symbolId": 17,
@@ -87,8 +87,8 @@
     {
       "symbolId": 36,
       "name": "八",
-      "count": 450,
-      "charCount": 417
+      "count": 449,
+      "charCount": 416
     },
     {
       "symbolId": 177,
@@ -615,8 +615,8 @@
     {
       "symbolId": 216,
       "name": "示",
-      "count": 80,
-      "charCount": 75
+      "count": 79,
+      "charCount": 74
     },
     {
       "symbolId": 55,
@@ -1016,6 +1016,12 @@
       "charCount": 34
     },
     {
+      "symbolId": 214,
+      "name": "未",
+      "count": 34,
+      "charCount": 33
+    },
+    {
       "symbolId": 287,
       "name": "直脚",
       "count": 34,
@@ -1033,12 +1039,6 @@
       "name": "中",
       "count": 33,
       "charCount": 33
-    },
-    {
-      "symbolId": 214,
-      "name": "未",
-      "count": 33,
-      "charCount": 32
     },
     {
       "symbolId": 121,

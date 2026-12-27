@@ -2840,44 +2840,64 @@ try {
   await page.locator(".trial-result-screen").waitFor();
   assert.equal(await page.locator(".trial-result-kalpa").count(), 2);
 
-  // Main page `/` keeps Advancements 5..9 unavailable even with debug unlocked, and hides previewOnly rules.
+  // Main page `/` now exposes Advancements 5..8, Kalpas, and apophasis/zoetrope, while keeping Advancement 9 unavailable.
   await page.goto(targetUrl, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "试炼", exact: true }).click();
-  for (const lockedAdv of ["5", "6", "7", "8", "9"]) {
-    await page.locator(`[data-trial-difficulty-value='${lockedAdv}']`).click();
+  for (const openAdv of ["5", "6", "7", "8"]) {
+    await page.locator(`[data-trial-difficulty-value='${openAdv}']`).click();
     await page.waitForFunction(
       (expected) =>
         document.querySelector("[data-trial-difficulty]")?.dataset
           .activeTrialDifficulty === expected,
-      lockedAdv,
+      openAdv,
     );
     assert.equal(
-      await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
-      "尚未开放",
+      await page.locator("[data-trial-advancement-note='unavailable']").isHidden(),
+      true,
     );
     assert.equal(
       await page.locator(".start-button[type='submit']").isDisabled(),
-      true,
+      false,
     );
   }
-  await page.locator("[data-trial-difficulty-value='0']").click();
+  await page.locator("[data-trial-difficulty-value='9']").click();
   await page.waitForFunction(
     () =>
       document.querySelector("[data-trial-difficulty]")?.dataset
-        .activeTrialDifficulty === "0",
+        .activeTrialDifficulty === "9",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+    "尚未开放",
+  );
+  assert.equal(
+    await page.locator(".start-button[type='submit']").isDisabled(),
+    true,
+  );
+  await page.locator("[data-trial-difficulty-value='5']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "5",
   );
   await page.getByRole("button", { name: "开始", exact: true }).click();
+  await page.locator(".trial-kalpa-screen").waitFor();
+  await page.locator("[data-trial-kalpa-continue]").click();
   await page.locator(".trial-intro-surface").waitFor();
   if (!(await page.locator("[data-trial-rule-override]").isVisible())) {
     await page.getByRole("button", { name: /调试入口/ }).click();
   }
   assert.equal(
     await page.locator("[data-trial-rule-override] option[value='apophasis']").count(),
-    0,
+    1,
   );
   assert.equal(
     await page.locator("[data-trial-rule-override] option[value='zoetrope']").count(),
-    0,
+    1,
+  );
+  assert.equal(
+    await page.locator("[data-trial-kalpa-override]").count(),
+    1,
   );
   await page.goto(targetUrl, { waitUntil: "networkidle" });
   await page.evaluate(() => sessionStorage.removeItem("zigsaw.debug.unlocked"));
@@ -2901,23 +2921,33 @@ try {
     await page.locator("[data-trial-base-rules-body]").isHidden(),
     true,
   );
-  for (const lockedAdv of ["5", "6", "7", "8", "9"]) {
-    await page.locator(`[data-trial-difficulty-value='${lockedAdv}']`).click();
+  for (const openAdv of ["5", "6", "7", "8"]) {
+    await page.locator(`[data-trial-difficulty-value='${openAdv}']`).click();
     await page.waitForFunction(
       (expected) =>
         document.querySelector("[data-trial-difficulty]")?.dataset
           .activeTrialDifficulty === expected,
-      lockedAdv,
+      openAdv,
     );
     assert.equal(
-      await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
-      "尚未开放",
-    );
-    assert.equal(
-      await page.locator(".start-button[type='submit']").isDisabled(),
+      await page.locator("[data-trial-advancement-note='unavailable']").isHidden(),
       true,
     );
   }
+  await page.locator("[data-trial-difficulty-value='9']").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-trial-difficulty]")?.dataset
+        .activeTrialDifficulty === "9",
+  );
+  assert.equal(
+    await page.locator("[data-trial-advancement-note='unavailable']").innerText(),
+    "尚未开放",
+  );
+  assert.equal(
+    await page.locator(".start-button[type='submit']").isDisabled(),
+    true,
+  );
 
   // Verify mobile viewport carousel can scroll all the way to Advancement 9 (past 7).
   await page.setViewportSize({ width: 360, height: 640 });
@@ -2952,7 +2982,7 @@ try {
     `expected item 9 centered within 2px, got ${mobileCarouselReach.centerOffset}`,
   );
 
-  // Verify Prism draw entry gating (requires Trial unlocked AND at least 1 Prism ever obtained), draw flow, and return to normal gacha.
+  // Verify Prism draw entry and tutorial section 04 unlock permanently once the player has ever obtained a Prism (even without Trial unlocked or after spending down to 0).
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(new URL("gacha/", targetUrl).href, {
     waitUntil: "networkidle",
@@ -2960,15 +2990,6 @@ try {
   await page.evaluate(() => {
     localStorage.removeItem("zigsaw.prism.v1");
     localStorage.removeItem("zigsaw.prism.unlocked.v1");
-  });
-  await page.reload({ waitUntil: "networkidle" });
-  await page.locator("[data-gacha-start]").waitFor();
-  assert.equal(
-    await page.locator("[data-gacha-mode-switch='prism']").count(),
-    0,
-  );
-  await page.evaluate(() => {
-    localStorage.setItem("zigsaw.prism.v1", "5");
     localStorage.setItem("zigsaw.records.v1", "{}");
   });
   await page.reload({ waitUntil: "networkidle" });
@@ -2977,14 +2998,21 @@ try {
     await page.locator("[data-gacha-mode-switch='prism']").count(),
     0,
   );
+  await page.locator("[data-gacha-tutorial-trigger]").click();
+  await page.locator("#gacha-tutorial-dialog[open]").waitFor();
+  assert.equal(
+    await page.locator("[data-gacha-tutorial-prism]").isHidden(),
+    true,
+  );
+  await page
+    .locator("#gacha-tutorial-dialog [data-gacha-tutorial-close]")
+    .click();
+  await page
+    .locator("#gacha-tutorial-dialog")
+    .waitFor({ state: "hidden" });
   await page.evaluate(() => {
-    localStorage.setItem(
-      "zigsaw.records.v1",
-      JSON.stringify({
-        "challenge|difficulty=standard|questions=5|size=1500|shift=300|seconds=40|ex=1": 50,
-      }),
-    );
-    localStorage.setItem("zigsaw.prism.v1", "5");
+    localStorage.setItem("zigsaw.cris.v1", "1000");
+    localStorage.setItem("zigsaw.prism.v1", "4");
   });
   await page.reload({ waitUntil: "networkidle" });
   await page.locator("[data-gacha-mode-switch='prism']").waitFor();
@@ -2997,12 +3025,70 @@ try {
   assert.equal(await page.locator(".corner-prism").count(), 1);
   assert.equal(
     (await page.locator(".corner-prism strong").innerText()).trim(),
-    "5",
+    "4",
   );
   assert.equal(
     await page.locator("[data-gacha-mode-switch='normal']").isVisible(),
     true,
   );
+  const prismNoteCheck = await page.evaluate(() => {
+    const startBox = document
+      .querySelector("[data-gacha-start]")
+      ?.getBoundingClientRect();
+    const note = document.querySelector("[data-gacha-prism-note]");
+    const noteBox = note?.getBoundingClientRect();
+    return {
+      text: note?.textContent?.trim() ?? "",
+      belowButton: Boolean(
+        startBox && noteBox && noteBox.top >= startBox.bottom - 1,
+      ),
+    };
+  });
+  assert.equal(prismNoteCheck.belowButton, true);
+  assert.match(prismNoteCheck.text, /^当前余 \d+ 枚未收录$/);
+  assert.equal(prismNoteCheck.text.includes("必定包含未收录部件"), false);
+
+  // Verify 800 Cris -> 1 Prism exchange enables drawing when balance reaches 5.
+  assert.equal(await page.locator("[data-gacha-start]").isDisabled(), true);
+  assert.equal(
+    await page.locator("[data-prism-exchange-submit]").isDisabled(),
+    false,
+  );
+  await page.locator("[data-prism-exchange-submit]").click();
+  assert.equal(
+    (await page.locator(".corner-prism strong").innerText()).trim(),
+    "5",
+  );
+  assert.match(
+    await page.locator("[data-prism-exchange-cris]").innerText(),
+    /持有\s*200/,
+  );
+  assert.equal(
+    await page.locator("[data-prism-exchange-submit]").isDisabled(),
+    true,
+  );
+  assert.equal(await page.locator("[data-gacha-start]").isDisabled(), false);
+
+  // Verify tutorial dialog shows section 04 "聚光" with concise copy once Prism has been obtained.
+  await page.locator("[data-gacha-tutorial-trigger]").click();
+  await page.locator("#gacha-tutorial-dialog[open]").waitFor();
+  assert.equal(
+    await page.locator("[data-gacha-tutorial-prism]").isVisible(),
+    true,
+  );
+  assert.equal(
+    (
+      await page.locator("[data-gacha-tutorial-prism] h3").innerText()
+    ).trim(),
+    "聚光",
+  );
+  await page
+    .locator("#gacha-tutorial-dialog [data-gacha-tutorial-close]")
+    .click();
+  await page
+    .locator("#gacha-tutorial-dialog")
+    .waitFor({ state: "hidden" });
+
   await page.locator("[data-gacha-start]:not([disabled])").click();
   await page.locator(".gacha-playing").waitFor({ timeout: 5000 });
   assert.equal(
@@ -3014,11 +3100,23 @@ try {
   await page.locator(".gacha-summary.is-prism-summary").waitFor();
   await page.locator("[data-gacha-mode-switch='normal']").click();
   await page.locator(".page-gacha:not(.is-prism-mode)").waitFor();
-  // Even after spending all Prism down to 0, the Prism draw entry stays unlocked.
+  // Even after spending all Prism down to 0, both Prism draw entry and tutorial section 04 remain unlocked.
   assert.equal(
     await page.locator("[data-gacha-mode-switch='prism']").count(),
     1,
   );
+  await page.locator("[data-gacha-tutorial-trigger]").click();
+  await page.locator("#gacha-tutorial-dialog[open]").waitFor();
+  assert.equal(
+    await page.locator("[data-gacha-tutorial-prism]").isVisible(),
+    true,
+  );
+  await page
+    .locator("#gacha-tutorial-dialog [data-gacha-tutorial-close]")
+    .click();
+  await page
+    .locator("#gacha-tutorial-dialog")
+    .waitFor({ state: "hidden" });
   assert.equal(
     await page.locator(".corner-cris:not(.corner-prism)").count(),
     1,

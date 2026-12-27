@@ -479,7 +479,7 @@ function createPrefabricationData(): GameData {
   for (let index = 0; index < 40; index += 1) {
     const base = index * 4 + 1;
     const hint = String.fromCodePoint(0x9000 + index);
-    chars[hint] = [[base, base + 1]];
+    chars[hint] = [[base, base + 2]];
     levelThree.push(hint);
 
     const threePart = String.fromCodePoint(0x7000 + index);
@@ -1441,11 +1441,14 @@ describe("trial session", () => {
     ).toBe(4);
     expect(
       trialAdvancementUnlockedByFirstClear(4, false),
+    ).toBe(5);
+    expect(
+      trialAdvancementUnlockedByFirstClear(8, false),
     ).toBeNull();
     expect(trialEffectiveMaxUnlocked(0, false)).toBe(0);
     expect(trialEffectiveMaxUnlocked(2, false)).toBe(2);
-    expect(trialEffectiveMaxUnlocked(0, true)).toBe(4);
-    expect(trialEffectiveMaxUnlocked(4, true)).toBe(4);
+    expect(trialEffectiveMaxUnlocked(0, true)).toBe(8);
+    expect(trialEffectiveMaxUnlocked(8, true)).toBe(8);
   });
 
   it("rewards trial progress through back-loaded milestones", () => {
@@ -6617,7 +6620,7 @@ describe("trial session", () => {
     expect(trial.state.feedback).toBe("correct");
   });
 
-  it("forbids contiguous answer subsequences for prefabrication only on /test preview", () => {
+  it("forbids contiguous answer subsequences for prefabrication by default", () => {
     const gameData = new GameData(
       {
         symbols: {
@@ -6646,7 +6649,7 @@ describe("trial session", () => {
       },
     );
 
-    const previewTrial = new TrialSession(
+    const trial = new TrialSession(
       gameData,
       settings,
       () => {},
@@ -6655,17 +6658,10 @@ describe("trial session", () => {
       () => {},
       null,
       trialRulesData,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      { testPreview: true },
     );
-    previewTrial.setRuleOverride("prefabrication");
+    trial.setRuleOverride("prefabrication");
 
-    const previewInternal = previewTrial as unknown as {
+    const internal = trial as unknown as {
       availableChoices: (
         length: number,
         excluded: Set<string>,
@@ -6680,10 +6676,10 @@ describe("trial session", () => {
     };
 
     expect(
-      previewInternal.availableChoices(3, new Set()),
+      internal.availableChoices(3, new Set()),
     ).toEqual([]);
     expect(
-      previewInternal
+      internal
         .prefabricationOptionsForComponents(
           [1, 2, 3, 4],
           new Set(["甲"]),
@@ -6693,32 +6689,9 @@ describe("trial session", () => {
         )
         .map((option) => option.glyph),
     ).toEqual(["逆序丙", "间隔丁"]);
-
-    const prodTrial = new TrialSession(
-      gameData,
-      settings,
-      () => {},
-      seededRandom(70),
-      false,
-      () => {},
-      null,
-      trialRulesData,
-    );
-    prodTrial.setRuleOverride("prefabrication");
-    const prodInternal = prodTrial as unknown as {
-      availableChoices: (
-        length: number,
-        excluded: Set<string>,
-      ) => Array<{ char: string }>;
-    };
-    expect(
-      prodInternal
-        .availableChoices(3, new Set())
-        .map((choice) => choice.char),
-    ).toContain("仅连续");
   });
 
-  it("checks each boss answer independently for contiguous prefabrication on /test preview", () => {
+  it("checks each boss answer independently for contiguous prefabrication by default", () => {
     const gameData = new GameData(
       {
         symbols: {

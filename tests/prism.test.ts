@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { CrisStore } from "../src/game/cris";
 import {
+  PRISM_EXCHANGE_CRIS_COST,
   PRISM_STORAGE_KEY,
   PRISM_UNLOCKED_STORAGE_KEY,
   PrismStore,
   calculateTrialPrismReward,
+  exchangeCrisForPrism,
   type PrismStorage,
 } from "../src/game/prism";
 
@@ -38,6 +41,41 @@ describe("prism currency store and trial rewards", () => {
     expect(store.hasEverObtained()).toBe(true);
     expect(store.set(5)).toBe(5);
     expect(store.load()).toBe(5);
+  });
+
+  it("exchanges Cris to Prism at 800:1 without allowing overdraft", () => {
+    expect(PRISM_EXCHANGE_CRIS_COST).toBe(800);
+    const storage = new MemoryStorage();
+    const cris = new CrisStore(storage);
+    const prism = new PrismStore(storage);
+
+    cris.set(799);
+    expect(exchangeCrisForPrism(cris, prism)).toEqual({
+      ok: false,
+      crisSpent: 0,
+      prismGained: 0,
+    });
+    expect(cris.load()).toBe(799);
+    expect(prism.load()).toBe(0);
+
+    cris.set(1650);
+    expect(exchangeCrisForPrism(cris, prism)).toEqual({
+      ok: true,
+      crisSpent: 800,
+      prismGained: 1,
+    });
+    expect(cris.load()).toBe(850);
+    expect(prism.load()).toBe(1);
+    expect(prism.hasEverObtained()).toBe(true);
+
+    expect(exchangeCrisForPrism(cris, prism)).toEqual({
+      ok: true,
+      crisSpent: 800,
+      prismGained: 1,
+    });
+    expect(cris.load()).toBe(50);
+    expect(prism.load()).toBe(2);
+    expect(exchangeCrisForPrism(cris, prism).ok).toBe(false);
   });
 
   it("computes trial prism rewards across advancements 0-8", () => {
