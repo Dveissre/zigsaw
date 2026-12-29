@@ -1,6 +1,6 @@
 {
   "format": "zigsaw-gestalt-pairs/1",
-  "sourceHash": "a31b265f65a0dd428c68f97c4b88145e64741f50d36748443b256125a71cc98b",
+  "sourceHash": "ca9380e0a7063bb0ba564a08e2043b4022cc45fc78da16adb9c9be229627050c",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "excludedComponents": [
     "一",
@@ -10996,18 +10996,6 @@
       "answers": [
         {
           "char": "墼",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        57,
-        77
-      ],
-      "answers": [
-        {
-          "char": "龇",
           "level": 2
         }
       ]
@@ -48839,22 +48827,6 @@
     {
       "components": [
         155,
-        155
-      ],
-      "answers": [
-        {
-          "char": "跐",
-          "level": 2
-        },
-        {
-          "char": "趾",
-          "level": 1
-        }
-      ]
-    },
-    {
-      "components": [
-        155,
         169
       ],
       "answers": [
@@ -53080,6 +53052,26 @@
         },
         {
           "char": "勋",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "components": [
+        34,
+        77
+      ],
+      "answers": [
+        {
+          "char": "欸",
+          "level": 2
+        },
+        {
+          "char": "矬",
+          "level": 2
+        },
+        {
+          "char": "赎",
           "level": 1
         }
       ]
@@ -59820,6 +59812,26 @@
         },
         {
           "char": "蓿",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "components": [
+        155,
+        155
+      ],
+      "answers": [
+        {
+          "char": "跐",
+          "level": 2
+        },
+        {
+          "char": "趾",
+          "level": 1
+        },
+        {
+          "char": "龇",
           "level": 2
         }
       ]

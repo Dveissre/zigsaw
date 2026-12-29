@@ -4748,7 +4748,7 @@ describe("trial session", () => {
     ).toEqual(["甲", "乙"]);
   });
 
-  it("builds Gestalt clues from pool pairs and rejects unsafe boss partitions", () => {
+  it("builds Gestalt clues from pool pairs and enforces the 6-character boss solution cap", () => {
     const { data, gestalt } = createGestaltFixture();
     const trial = new TrialSession(
       data,
@@ -4776,6 +4776,9 @@ describe("trial session", () => {
         first: GestaltData["pairs"][number],
         second: GestaltData["pairs"][number],
       ) => boolean;
+      gestaltBossSolutionChars: (
+        components: readonly [number, number, number, number],
+      ) => Set<string> | null;
     };
     const choice = helpers.pickGestaltNormalChoice();
     const question = helpers.questionFor(choice);
@@ -4787,12 +4790,301 @@ describe("trial session", () => {
         .map((answer) => answer.char)
         .sort(),
     );
+    // In createGestaltFixture, AB-CD + AC-BD have <= 6 total covering chars.
     expect(
       helpers.gestaltBossPairingIsAllowed(
         gestalt.pairs[0],
         gestalt.pairs[1],
       ),
+    ).toBe(true);
+
+    // Exact boundary test: AB=2, CD=1, AC=1, BD=2, AD=4, BC=0 ->
+    // valid partitions are AB-CD and AC-BD -> 2 + 1 + 1 + 2 = 6 chars (allowed).
+    const makeBoundaryData = (
+      extraChars: Record<string, number[][]> = {},
+    ) =>
+      new GameData(
+        {
+          symbols: {
+            "1": "A",
+            "2": "B",
+            "3": "C",
+            "4": "D",
+            "5": "X",
+          },
+          chars: {
+            甲: [[1, 2, 5]],
+            乙: [[1, 2, 5, 5]],
+            丙: [[3, 4, 5]],
+            丁: [[1, 3, 5]],
+            戊: [[2, 4, 5]],
+            己: [[2, 4, 5, 5]],
+            庚: [[1, 4, 5]],
+            辛: [[1, 4, 5, 5]],
+            壬: [[1, 4, 5, 5, 5]],
+            癸: [[1, 4, 5, 5, 5, 5]],
+            ...extraChars,
+          },
+        },
+        {
+          levels: {
+            一级: ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸", ...Object.keys(extraChars)],
+            二级: [],
+            三级: [],
+          },
+        },
+      );
+    const pairAB: GestaltData["pairs"][number] = {
+      components: [1, 2],
+      answers: [
+        { char: "甲", level: 1 },
+        { char: "乙", level: 1 },
+      ],
+    };
+    const pairCD: GestaltData["pairs"][number] = {
+      components: [3, 4],
+      answers: [{ char: "丙", level: 1 }],
+    };
+
+    const exactSixTrial = new TrialSession(
+      makeBoundaryData(),
+      settings,
+      () => {},
+      seededRandom(560),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+    );
+    const exactSixHelpers = exactSixTrial as unknown as typeof helpers;
+    expect(
+      exactSixHelpers.gestaltBossSolutionChars([1, 2, 3, 4])?.size,
+    ).toBe(6);
+    expect(
+      exactSixHelpers.gestaltBossPairingIsAllowed(pairAB, pairCD),
+    ).toBe(true);
+
+    // Adding one BC char makes AD-BC valid (+5 chars -> 11 > 6): rejected.
+    const adBcValidTrial = new TrialSession(
+      makeBoundaryData({ 子: [[2, 3, 5]] }),
+      settings,
+      () => {},
+      seededRandom(561),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+    );
+    const adBcValidHelpers = adBcValidTrial as unknown as typeof helpers;
+    expect(
+      adBcValidHelpers.gestaltBossSolutionChars([1, 2, 3, 4])?.size,
+    ).toBe(11);
+    expect(
+      adBcValidHelpers.gestaltBossPairingIsAllowed(pairAB, pairCD),
     ).toBe(false);
+
+    // Adding one extra AB char brings valid solution chars to 7 (> 6): rejected.
+    const sevenCharsTrial = new TrialSession(
+      makeBoundaryData({ 丑: [[1, 2, 5, 5, 5]] }),
+      settings,
+      () => {},
+      seededRandom(562),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+    );
+    const sevenCharsHelpers = sevenCharsTrial as unknown as typeof helpers;
+    expect(
+      sevenCharsHelpers.gestaltBossSolutionChars([1, 2, 3, 4])?.size,
+    ).toBe(7);
+    expect(
+      sevenCharsHelpers.gestaltBossPairingIsAllowed(pairAB, pairCD),
+    ).toBe(false);
+  });
+
+  it("accepts cross-partition Gestalt boss answers (AC+BD / AD+BC) and reassigns ambiguous partial submissions", () => {
+    vi.useFakeTimers();
+    const gameData = new GameData(
+      {
+        symbols: {
+          "1": "木",
+          "2": "口",
+          "3": "日",
+          "4": "月",
+          "5": "一",
+        },
+        chars: {
+          甲: [[1, 2, 5]], // AB
+          乙: [[3, 4, 5]], // CD
+          丙: [[1, 3, 5]], // AC
+          丁: [[2, 4, 5]], // BD
+          戊: [[1, 4, 5]], // AD
+          己: [[2, 3, 5]], // BC
+          双: [[1, 2, 3]], // covers both AB and AC
+        },
+      },
+      {
+        levels: {
+          一级: ["甲", "乙", "丙", "丁", "戊", "己", "双"],
+          二级: [],
+          三级: [],
+        },
+      },
+    );
+    const makeBossTrial = () => {
+      const trial = new TrialSession(
+        gameData,
+        settings,
+        () => {},
+        seededRandom(570),
+        false,
+        () => {},
+        null,
+        trialRulesData,
+      );
+      trial.setRuleOverride("gestalt");
+      trial.state.phase = "boss";
+      trial.state.questionInStage = 9;
+      const cards: TrialCard[] = [
+        { uid: 1, symbolId: 1, source: "answer" },
+        { uid: 2, symbolId: 2, source: "answer" },
+        { uid: 3, symbolId: 3, source: "answer" },
+        { uid: 4, symbolId: 4, source: "answer" },
+      ];
+      trial.state.boss = {
+        cards: cards.map((card) => ({ ...card })),
+        initialCards: cards.map((card) => ({ ...card })),
+        expectedAnswers: ["甲", "乙"],
+        expectedDisplayChars: ["甲", "乙"],
+        expectedPinyin: ["", ""],
+        expectedWays: [
+          [1, 2],
+          [3, 4],
+        ],
+        displayWays: [
+          [1, 2],
+          [3, 4],
+        ],
+        expandedComponents: [],
+        gestaltGroups: [
+          { cardIds: [1, 2], answers: ["甲"] },
+          { cardIds: [3, 4], answers: ["乙"] },
+        ],
+        pendingAnswers: [],
+        pendingSubmissions: [],
+        pendingAnswer: "",
+        pendingCardIds: [],
+        consumedCardIds: [],
+        submissionCount: 0,
+      };
+      trial.state.timeLimit = 90;
+      trial.state.remaining = 90;
+      return trial;
+    };
+
+    // 1. Two-character combined submission across AC + BD.
+    const trialAC = makeBossTrial();
+    trialAC.setDraft("丙丁");
+    trialAC.submit();
+    expect(trialAC.state.feedback).toBe("correct");
+    expect(
+      trialAC.state.history[0].answerDetails.map((detail) => detail.char),
+    ).toEqual(["丙", "丁"]);
+
+    // 2. Step-by-step submission across AD + BC.
+    const trialAD = makeBossTrial();
+    trialAD.setDraft("戊");
+    trialAD.submit();
+    expect(trialAD.state.feedback).toBe("partial");
+    expect(trialAD.state.boss?.pendingSubmissions[0].cardIds).toEqual([1, 4]);
+    trialAD.setDraft("己");
+    trialAD.submit();
+    expect(trialAD.state.feedback).toBe("correct");
+
+    // 3. Ambiguous first answer ("双" covers both AB and AC): assigned to AB first,
+    //    then submitting "丁" (BD) reassigns from initialCards to AC + BD.
+    const trialReassign = makeBossTrial();
+    trialReassign.setDraft("双");
+    trialReassign.submit();
+    expect(trialReassign.state.feedback).toBe("partial");
+    expect(trialReassign.state.boss?.pendingSubmissions[0].cardIds).toEqual([
+      1, 2,
+    ]);
+    trialReassign.setDraft("丁");
+    trialReassign.submit();
+    expect(trialReassign.state.feedback).toBe("correct");
+    expect(
+      trialReassign.state.history[0].answerDetails.map((detail) => ({
+        char: detail.char,
+        cards: detail.displayCards.map((card) => card.uid),
+      })),
+    ).toEqual([
+      { char: "双", cards: [1, 3] },
+      { char: "丁", cards: [2, 4] },
+    ]);
+
+    // 4. Partial cross-partition submission followed by surrender preserves history card groups.
+    const trialSurrender = makeBossTrial();
+    trialSurrender.setDraft("丙");
+    trialSurrender.submit();
+    expect(trialSurrender.state.feedback).toBe("partial");
+    trialSurrender.surrender();
+    expect(
+      trialSurrender.state.history[0].answerDetails.map((detail) => ({
+        char: detail.char,
+        cards: detail.displayCards.map((card) => card.uid),
+      })),
+    ).toEqual([
+      { char: "丙", cards: [1, 3] },
+      { char: "丁", cards: [2, 4] },
+    ]);
+  });
+
+  it("generates real Gestalt bosses whose total valid solution characters never exceed 6", () => {
+    const publicData = createPublicGameData();
+    const publicGestalt = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), "public/data/gestalt-pairs.json"),
+        "utf8",
+      ),
+    ) as GestaltData;
+    const trial = new TrialSession(
+      publicData,
+      settings,
+      () => {},
+      seededRandom(571),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      null,
+      publicGestalt,
+    );
+    trial.setRuleOverride("gestalt");
+    const helpers = trial as unknown as {
+      pickBossGestaltGroups: () =>
+        | [GestaltData["pairs"][number], GestaltData["pairs"][number]]
+        | null;
+      gestaltBossSolutionChars: (
+        components: readonly [number, number, number, number],
+      ) => Set<string> | null;
+    };
+    for (let run = 0; run < 40; run += 1) {
+      const picked = helpers.pickBossGestaltGroups();
+      expect(picked).not.toBeNull();
+      const [first, second] = picked!;
+      const solutionChars = helpers.gestaltBossSolutionChars([
+        first.components[0],
+        first.components[1],
+        second.components[0],
+        second.components[1],
+      ]);
+      expect(solutionChars).not.toBeNull();
+      expect(solutionChars!.size).toBeGreaterThanOrEqual(2);
+      expect(solutionChars!.size).toBeLessThanOrEqual(6);
+    }
   });
 
   it("accepts any Gestalt answer represented by each boss clue pair", () => {

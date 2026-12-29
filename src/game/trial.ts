@@ -143,6 +143,8 @@ export type TrialChequyDirection =
 export const TRIAL_CHEQUY_DIRECTIONS: readonly TrialChequyDirection[] =
   ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
 
+const TRIAL_GESTALT_BOSS_MAX_SOLUTION_CHARS = 6;
+
 export interface TrialCard {
   uid: number;
   symbolId: number;
@@ -696,10 +698,6 @@ export class TrialSession {
     string,
     Set<string>
   >();
-  private readonly gestaltPairMap = new Map<
-    string,
-    GestaltPair
-  >();
   private readonly compositionWordIndex = new Map<
     string,
     string[]
@@ -889,7 +887,6 @@ export class TrialSession {
     };
     this.buildChoices();
     this.buildTraditionalChoices();
-    this.buildGestaltPairMap();
     this.buildCompositionWordIndex();
     this.buildAnswerWordIndexes();
   }
@@ -1087,7 +1084,6 @@ export class TrialSession {
 
   setGestaltData(gestalt: GestaltData): void {
     this.gestalt = gestalt;
-    this.buildGestaltPairMap();
   }
 
   setCompositionData(composition: CompositionData): void {
@@ -3141,22 +3137,6 @@ export class TrialSession {
     return [first, second]
       .sort((left, right) => left - right)
       .join("|");
-  }
-
-  private buildGestaltPairMap(): void {
-    this.gestaltPairMap.clear();
-    if (!this.gestalt) {
-      return;
-    }
-    for (const pair of this.gestalt.pairs) {
-      this.gestaltPairMap.set(
-        this.gestaltPairKey(
-          pair.components[0],
-          pair.components[1],
-        ),
-        pair,
-      );
-    }
   }
 
   private buildCompositionWordIndex(): void {
@@ -6018,15 +5998,6 @@ export class TrialSession {
     return selected;
   }
 
-  private gestaltPairFor(
-    first: number,
-    second: number,
-  ): GestaltPair | undefined {
-    return this.gestaltPairMap.get(
-      this.gestaltPairKey(first, second),
-    );
-  }
-
   private pickBossGestaltGroups():
     | [GestaltPair, GestaltPair]
     | null {
@@ -6078,19 +6049,81 @@ export class TrialSession {
     return null;
   }
 
+  private gestaltBossSolutionChars(
+    components: readonly [number, number, number, number],
+  ): Set<string> | null {
+    const [a, b, c, d] = components;
+    const partitions: Array<
+      [readonly [number, number], readonly [number, number]]
+    > = [
+      [
+        [a, b],
+        [c, d],
+      ],
+      [
+        [a, c],
+        [b, d],
+      ],
+      [
+        [a, d],
+        [b, c],
+      ],
+    ];
+    const solutionChars = new Set<string>();
+    let hasValidPartition = false;
+    for (const [leftPair, rightPair] of partitions) {
+      const leftAnswers =
+        this.data.acceptedContaining(leftPair);
+      if (leftAnswers.size === 0) {
+        continue;
+      }
+      const rightAnswers =
+        this.data.acceptedContaining(rightPair);
+      if (rightAnswers.size === 0) {
+        continue;
+      }
+      const onlyLeft =
+        leftAnswers.size === 1
+          ? leftAnswers.values().next().value
+          : undefined;
+      const onlyRight =
+        rightAnswers.size === 1
+          ? rightAnswers.values().next().value
+          : undefined;
+      if (onlyLeft !== undefined && onlyLeft === onlyRight) {
+        continue;
+      }
+      hasValidPartition = true;
+      for (const char of leftAnswers) {
+        if (char !== onlyRight) {
+          solutionChars.add(char);
+        }
+      }
+      for (const char of rightAnswers) {
+        if (char !== onlyLeft) {
+          solutionChars.add(char);
+        }
+      }
+    }
+    return hasValidPartition ? solutionChars : null;
+  }
+
   private gestaltBossPairingIsAllowed(
     first: GestaltPair,
     second: GestaltPair,
   ): boolean {
     const [a, b] = first.components;
     const [c, d] = second.components;
-    const crossAC = Boolean(this.gestaltPairFor(a, c));
-    const crossBD = Boolean(this.gestaltPairFor(b, d));
-    const crossAD = Boolean(this.gestaltPairFor(a, d));
-    const crossBC = Boolean(this.gestaltPairFor(b, c));
-    return !(
-      (crossAC && crossBD) ||
-      (crossAD && crossBC)
+    const solutionChars = this.gestaltBossSolutionChars([
+      a,
+      b,
+      c,
+      d,
+    ]);
+    return (
+      solutionChars !== null &&
+      solutionChars.size <=
+        TRIAL_GESTALT_BOSS_MAX_SOLUTION_CHARS
     );
   }
 
@@ -6354,10 +6387,34 @@ export class TrialSession {
         ? pinyinSubmission?.chars ?? []
         : [...raw];
     const pendingAnswers = this.state.boss.pendingAnswers;
-    const assignment =
+    const isGestaltBoss =
+      this.activeRule().policy.prompt.boss.mode ===
+      "gestalt-components";
+    let assignment =
       inputMode === "pinyin"
         ? pinyinSubmission?.assignment ?? null
         : this.assignBossAnswers(chars);
+    let reassignedFromInitial = false;
+    if (
+      !assignment &&
+      isGestaltBoss &&
+      pendingAnswers.length > 0 &&
+      chars.length > 0 &&
+      chars.length <=
+        this.state.boss.expectedAnswers.length -
+          pendingAnswers.length &&
+      new Set([...pendingAnswers, ...chars]).size ===
+        pendingAnswers.length + chars.length
+    ) {
+      assignment = this.assignGestaltBossAnswers(
+        [...pendingAnswers, ...chars],
+        this.state.boss.initialCards.map((card) => ({
+          ...card,
+        })),
+        [],
+      );
+      reassignedFromInitial = assignment !== null;
+    }
     if (
       chars.length === 0 ||
       chars.length >
@@ -6371,17 +6428,33 @@ export class TrialSession {
       return;
     }
     this.state.boss.cards = assignment.remainingCards;
-    this.state.boss.pendingSubmissions.push(
-      ...assignment.submissions,
-    );
-    this.state.boss.pendingAnswers.push(...chars);
-    this.state.boss.pendingAnswer =
-      this.state.boss.pendingAnswers.join("");
-    this.state.boss.pendingCardIds.push(
-      ...assignment.submissions.flatMap(
-        (submission) => submission.cardIds,
-      ),
-    );
+    if (reassignedFromInitial) {
+      this.state.boss.pendingSubmissions = [
+        ...assignment.submissions,
+      ];
+      this.state.boss.pendingAnswers = [
+        ...pendingAnswers,
+        ...chars,
+      ];
+      this.state.boss.pendingAnswer =
+        this.state.boss.pendingAnswers.join("");
+      this.state.boss.pendingCardIds =
+        assignment.submissions.flatMap(
+          (submission) => submission.cardIds,
+        );
+    } else {
+      this.state.boss.pendingSubmissions.push(
+        ...assignment.submissions,
+      );
+      this.state.boss.pendingAnswers.push(...chars);
+      this.state.boss.pendingAnswer =
+        this.state.boss.pendingAnswers.join("");
+      this.state.boss.pendingCardIds.push(
+        ...assignment.submissions.flatMap(
+          (submission) => submission.cardIds,
+        ),
+      );
+    }
     this.state.boss.consumedCardIds =
       this.consumedBossCardIds(
         assignment.remainingCards,
@@ -7366,45 +7439,93 @@ export class TrialSession {
     return this.wordCanUseCards(word, cards);
   }
 
+  private gestaltCandidateSubsets(
+    playable: TrialCard[],
+    allowedLengths: Set<number>,
+    preferredGroupIds: ReadonlyArray<readonly number[]>,
+  ): TrialCard[][] {
+    const subsets: TrialCard[][] = [];
+    const seen = new Set<string>();
+    const addSubset = (cards: TrialCard[]): void => {
+      if (!allowedLengths.has(cards.length)) {
+        return;
+      }
+      const key = cards
+        .map((card) => card.uid)
+        .sort((left, right) => left - right)
+        .join(",");
+      if (seen.has(key)) {
+        return;
+      }
+      seen.add(key);
+      subsets.push(cards);
+    };
+    for (const groupIds of preferredGroupIds) {
+      const groupCards = playable.filter((card) =>
+        groupIds.includes(card.uid),
+      );
+      if (groupCards.length === groupIds.length) {
+        addSubset(groupCards);
+      }
+    }
+    const limit = 1 << playable.length;
+    for (let mask = 1; mask < limit; mask += 1) {
+      addSubset(cardsForMask(playable, mask));
+    }
+    return subsets;
+  }
+
   private assignGestaltBossAnswers(
     answers: string[],
+    cards: TrialCard[] = this.state.boss?.cards ?? [],
+    priorPendingAnswers: readonly string[] =
+      this.state.boss?.pendingAnswers ?? [],
   ): TrialBossAssignment | null {
-    if (
-      !this.state.boss?.gestaltGroups ||
-      this.state.boss.gestaltGroups.length === 0
-    ) {
+    if (!this.state.boss) {
       return null;
     }
     const boss = this.state.boss;
-    const groups = boss.gestaltGroups!;
-    const { remainingAnswerCount, reservedAnswers } =
-      this.bossRemainingExpectation(boss, answers);
+    const allowedLengths = new Set(
+      this.activeRule().selection.boss.partLengths,
+    );
+    const remainingAnswerCount =
+      boss.expectedAnswers.length -
+      priorPendingAnswers.length -
+      answers.length;
+    const reservedAnswers = new Set([
+      ...priorPendingAnswers,
+      ...answers,
+    ]);
+    const preferredGroupIds = (boss.gestaltGroups ?? []).map(
+      (group) => [...group.cardIds],
+    );
     const submissions: TrialBossSubmission[] = [];
     let fallback: TrialBossAssignment | null = null;
     const search = (
       answerIndex: number,
-      cards: TrialCard[],
-      usedGroups: Set<number>,
+      currentCards: TrialCard[],
     ): TrialBossAssignment | null => {
       if (answerIndex >= answers.length) {
         const assignment = {
-          remainingCards: cards,
+          remainingCards: currentCards,
           submissions: submissions.map(
             (submission) =>
               this.cloneBossSubmission(submission),
           ),
         };
-        if (this.remainingAnswerComponents(cards).length === 0) {
+        if (
+          this.remainingAnswerComponents(currentCards).length ===
+          0
+        ) {
           return assignment;
         }
         if (
           remainingAnswerCount > 0 &&
-          this.canCompleteGestaltBossGroups(
-            cards,
-            groups,
-            usedGroups,
+          this.canCompleteGestaltBossCards(
+            currentCards,
             remainingAnswerCount,
             reservedAnswers,
+            allowedLengths,
           )
         ) {
           return assignment;
@@ -7412,43 +7533,36 @@ export class TrialSession {
         fallback ??= assignment;
         return null;
       }
-      for (
-        let groupIndex = 0;
-        groupIndex < groups.length;
-        groupIndex += 1
-      ) {
-        if (usedGroups.has(groupIndex)) {
-          continue;
-        }
-        const group = groups[groupIndex];
-        const groupCards = cards.filter((card) =>
-          group.cardIds.includes(card.uid),
-        );
-        if (groupCards.length !== group.cardIds.length) {
-          continue;
-        }
+      const playable = currentCards.filter(
+        (card) => !card.mustIgnore,
+      );
+      const candidates = this.gestaltCandidateSubsets(
+        playable,
+        allowedLengths,
+        preferredGroupIds,
+      );
+      for (const selected of candidates) {
         const accepted = this.data.acceptedContaining(
-          groupCards.map((card) => card.symbolId),
+          selected.map((card) => card.symbolId),
         );
         if (!accepted.has(answers[answerIndex])) {
           continue;
         }
-        const remaining = cards.filter(
-          (card) => !group.cardIds.includes(card.uid),
+        const selectedIds = new Set(
+          selected.map((card) => card.uid),
+        );
+        const remaining = currentCards.filter(
+          (card) => !selectedIds.has(card.uid),
         );
         submissions.push({
           answer: answers[answerIndex],
-          cardIds: [...group.cardIds],
-          componentUses: groupCards.map((card) => ({
+          cardIds: selected.map((card) => card.uid),
+          componentUses: selected.map((card) => ({
             cardUid: card.uid,
             symbolId: card.symbolId,
           })),
         });
-        const result = search(
-          answerIndex + 1,
-          remaining,
-          new Set([...usedGroups, groupIndex]),
-        );
+        const result = search(answerIndex + 1, remaining);
         if (result) {
           return result;
         }
@@ -7456,62 +7570,59 @@ export class TrialSession {
       }
       return null;
     };
-    return (
-      search(0, boss.cards, new Set()) ?? fallback
-    );
+    return search(0, cards) ?? fallback;
   }
 
-  private canCompleteGestaltBossGroups(
+  private canCompleteGestaltBossCards(
     cards: TrialCard[],
-    groups: ReadonlyArray<{ cardIds: number[] }>,
-    usedGroups: Set<number>,
     answerCount: number,
     reservedAnswers: Set<string>,
+    allowedLengths: Set<number>,
   ): boolean {
     if (answerCount === 0) {
       return this.remainingAnswerComponents(cards).length === 0;
     }
-    for (
-      let groupIndex = 0;
-      groupIndex < groups.length;
-      groupIndex += 1
-    ) {
-      if (usedGroups.has(groupIndex)) {
-        continue;
+    const playable = cards.filter((card) => !card.mustIgnore);
+    if (answerCount === 1) {
+      if (!allowedLengths.has(playable.length)) {
+        return false;
       }
-      const group = groups[groupIndex];
-      const groupCards = cards.filter((card) =>
-        group.cardIds.includes(card.uid),
-      );
-      if (groupCards.length !== group.cardIds.length) {
+      for (const candidate of this.data.acceptedContaining(
+        playable.map((card) => card.symbolId),
+      )) {
+        if (!reservedAnswers.has(candidate)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    const limit = 1 << playable.length;
+    for (let mask = 1; mask < limit; mask += 1) {
+      const selected = cardsForMask(playable, mask);
+      if (!allowedLengths.has(selected.length)) {
         continue;
       }
       const candidates = [
         ...this.data.acceptedContaining(
-          groupCards.map((card) => card.symbolId),
+          selected.map((card) => card.symbolId),
         ),
       ].filter((candidate) => !reservedAnswers.has(candidate));
       if (candidates.length === 0) {
         continue;
       }
-      const remaining = cards.filter(
-        (card) => !group.cardIds.includes(card.uid),
+      const selectedIds = new Set(
+        selected.map((card) => card.uid),
       );
-      if (answerCount === 1) {
-        if (this.remainingAnswerComponents(remaining).length === 0) {
-          return true;
-        }
-        continue;
-      }
-      const nextUsed = new Set([...usedGroups, groupIndex]);
+      const remaining = cards.filter(
+        (card) => !selectedIds.has(card.uid),
+      );
       for (const candidate of candidates) {
         if (
-          this.canCompleteGestaltBossGroups(
+          this.canCompleteGestaltBossCards(
             remaining,
-            groups,
-            nextUsed,
             answerCount - 1,
             new Set([...reservedAnswers, candidate]),
+            allowedLengths,
           )
         ) {
           return true;
@@ -8466,8 +8577,7 @@ export class TrialSession {
     }
     if (
       this.activeRule().policy.prompt.boss.mode ===
-        "gestalt-components" &&
-      this.state.boss.gestaltGroups
+      "gestalt-components"
     ) {
       const submitted = this.state.boss.pendingSubmissions.map(
         (submission) => submission.answer,
@@ -8480,47 +8590,22 @@ export class TrialSession {
             (char) => !submitted.includes(char),
           ),
         ];
-      const usedGroups = new Set<number>();
-      const groupAccepts = (
-        groupIndex: number,
-        char: string,
-      ): boolean => {
-        const group =
-          this.state.boss!.gestaltGroups![groupIndex];
-        const groupCards =
-          this.state.boss!.initialCards.filter((card) =>
-            group.cardIds.includes(card.uid),
-          );
-        return this.data
-          .acceptedContaining(
-            groupCards.map((card) => card.symbolId),
-          )
-          .has(char);
-      };
-      return orderedAnswers.flatMap((char) => {
-        const groupIndex =
-          this.state.boss!.gestaltGroups!.findIndex(
-            (_group, index) =>
-              !usedGroups.has(index) &&
-              groupAccepts(index, char),
-          );
-        if (groupIndex < 0) {
-          return [];
-        }
-        usedGroups.add(groupIndex);
-        const group =
-          this.state.boss!.gestaltGroups![groupIndex];
-        const groupCards =
-          this.state.boss!.initialCards.filter((card) =>
-            group.cardIds.includes(card.uid),
-          );
-        return [
-          {
-            char,
-            cards: groupCards,
-          },
-        ];
-      });
+      const assignment = this.assignGestaltBossAnswers(
+        orderedAnswers,
+        this.state.boss.initialCards.map((card) => ({
+          ...card,
+        })),
+        [],
+      );
+      if (assignment) {
+        return assignment.submissions.map((submission) => ({
+          char: submission.answer,
+          cards: this.state.boss!.initialCards.filter(
+            (card) => submission.cardIds.includes(card.uid),
+          ),
+        }));
+      }
+      return [];
     }
     if (
       this.activeRule().policy.prompt.boss.mode ===

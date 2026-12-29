@@ -15,19 +15,19 @@
     "includeSupplementaryCharacters": true,
     "selectableCharacterRule": "任一拆法包含不可渲染部件时排除整字"
   },
-  "sourceHash": "a31b265f65a0dd428c68f97c4b88145e64741f50d36748443b256125a71cc98b",
+  "sourceHash": "ca9380e0a7063bb0ba564a08e2043b4022cc45fc78da16adb9c9be229627050c",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "eligible": {
     "characters": 6500,
-    "decompositionWays": 7156
+    "decompositionWays": 7157
   },
   "inspissation": [
     {
       "部件数": 2,
-      "可出题汉字数": 1441,
-      "一级字数": 950,
+      "可出题汉字数": 1442,
+      "一级字数": 951,
       "二级字数": 491,
-      "拆法数": 1451
+      "拆法数": 1452
     },
     {
       "部件数": 3,
@@ -76,7 +76,7 @@
     "eligibility": "答案至少三部件，同一拆法中至少一对卡能直接组成另一个可渲染汉字，且预组后的 symbol ID 组合不对应答案的任何既有拆法",
     "characters": 4634,
     "decompositionWays": 5188,
-    "usablePairs": 1447,
+    "usablePairs": 1446,
     "hintCharacters": 1568,
     "byPartCount": [
       {
@@ -86,7 +86,7 @@
         "二级字数": 1083,
         "拆法数": 2365,
         "可用提示对数": 1140,
-        "可用提示字数": 1250
+        "可用提示字数": 1251
       },
       {
         "部件数": 4,
@@ -95,7 +95,7 @@
         "二级字数": 842,
         "拆法数": 1624,
         "可用提示对数": 889,
-        "可用提示字数": 982
+        "可用提示字数": 983
       },
       {
         "部件数": 5,
@@ -103,7 +103,7 @@
         "一级字数": 339,
         "二级字数": 468,
         "拆法数": 843,
-        "可用提示对数": 613,
+        "可用提示对数": 612,
         "可用提示字数": 678
       },
       {
@@ -154,8 +154,8 @@
     ]
   },
   "gestalt": {
-    "directPairSeeds": 5500,
-    "pairPoolsWithAnswers": 5500,
+    "directPairSeeds": 5499,
+    "pairPoolsWithAnswers": 5499,
     "excludedComponents": [
       "一",
       "丨",
@@ -176,9 +176,9 @@
     "pairsWithAtMostThreeAnswers": 4493,
     "directlyComposablePairsExcluded": true,
     "byAnswerCount": {
-      "1": 3124,
-      "2": 906,
-      "3": 463
+      "1": 3123,
+      "2": 905,
+      "3": 465
     },
     "example": {
       "components": "⺈ + 忄",

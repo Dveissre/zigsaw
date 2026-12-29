@@ -110,6 +110,8 @@ export class GameData {
     string,
     Set<string>
   >();
+  private containingCharIndex: Map<number, Set<string>> | null =
+    null;
   private readonly expandedDecompositionCache = new Map<
     string,
     number[][]
@@ -404,6 +406,57 @@ export class GameData {
     return accepted;
   }
 
+  private ensureContainingCharIndex(): Map<
+    number,
+    Set<string>
+  > {
+    if (this.containingCharIndex) {
+      return this.containingCharIndex;
+    }
+    const reachableCache = new Map<number, Set<number>>();
+    const reachableFor = (symbolId: number): Set<number> => {
+      const cached = reachableCache.get(symbolId);
+      if (cached) {
+        return cached;
+      }
+      const reachable = new Set<number>([symbolId]);
+      for (const alternative of this.answerExpansions.get(
+        symbolId,
+      ) ?? []) {
+        for (const part of alternative) {
+          for (const nested of reachableFor(part)) {
+            reachable.add(nested);
+          }
+        }
+      }
+      reachableCache.set(symbolId, reachable);
+      return reachable;
+    };
+
+    const index = new Map<number, Set<string>>();
+    for (const [char, ways] of this.ways) {
+      const seen = new Set<number>();
+      for (const decomposition of ways) {
+        for (const symbolId of decomposition) {
+          for (const reachable of reachableFor(symbolId)) {
+            if (seen.has(reachable)) {
+              continue;
+            }
+            seen.add(reachable);
+            let chars = index.get(reachable);
+            if (!chars) {
+              chars = new Set<string>();
+              index.set(reachable, chars);
+            }
+            chars.add(char);
+          }
+        }
+      }
+    }
+    this.containingCharIndex = index;
+    return index;
+  }
+
   acceptedContaining(way: readonly number[]): Set<string> {
     const key = bagKey([...way]);
     const cached = this.containingAcceptedCache.get(key);
@@ -413,9 +466,32 @@ export class GameData {
 
     const target = this.countParts([...way]);
     const accepted = new Set<string>();
-    for (const [char, ways] of this.ways) {
+    if (target.size === 0) {
+      for (const char of this.ways.keys()) {
+        accepted.add(char);
+      }
+      this.containingAcceptedCache.set(key, accepted);
+      return accepted;
+    }
+    const index = this.ensureContainingCharIndex();
+    const candidateSets: Set<string>[] = [];
+    for (const symbolId of target.keys()) {
+      const chars = index.get(symbolId);
+      if (!chars || chars.size === 0) {
+        this.containingAcceptedCache.set(key, accepted);
+        return accepted;
+      }
+      candidateSets.push(chars);
+    }
+    candidateSets.sort((left, right) => left.size - right.size);
+    const [smallest, ...rest] = candidateSets;
+    for (const char of smallest) {
+      if (rest.some((other) => !other.has(char))) {
+        continue;
+      }
+      const ways = this.ways.get(char);
       if (
-        ways.some((decomposition) =>
+        ways?.some((decomposition) =>
           this.expandedDecompositionContains(
             decomposition,
             target,
