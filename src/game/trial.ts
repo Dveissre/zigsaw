@@ -178,6 +178,7 @@ export interface TrialCard {
 export interface TrialQuestionState {
   char: string;
   displayChar?: string;
+  acceptedDisplayChars?: Record<string, string | undefined>;
   expandedComponent?: number;
   accepted: string[];
   pinyin: string;
@@ -224,12 +225,14 @@ export interface TrialBossState {
   expandedComponents: number[];
   inheritedSources?: number[];
   revealAnswers?: string[];
+  revealDisplayChars?: Array<string | undefined>;
   gestaltGroups?: Array<{
     cardIds: number[];
     answers: string[];
   }>;
   acceptedWords?: string[];
   pendingAnswers: string[];
+  pendingPinyinTokens?: string[];
   pendingSubmissions: TrialBossSubmission[];
   pendingAnswer: string;
   pendingCardIds: number[];
@@ -685,6 +688,10 @@ export class TrialSession {
   private readonly traditionalChoicesByLength = new Map<
     number,
     TrialChoice[]
+  >();
+  private readonly traditionalToSimplified = new Map<
+    string,
+    string[]
   >();
   private readonly symbolIdByName = new Map<
     string,
@@ -1238,6 +1245,10 @@ export class TrialSession {
         ? this.state.boss.pendingSubmissions.length - 1
         : index;
     this.state.boss.pendingSubmissions.splice(
+      resolvedIndex,
+      1,
+    );
+    this.state.boss.pendingPinyinTokens?.splice(
       resolvedIndex,
       1,
     );
@@ -3247,12 +3258,21 @@ export class TrialSession {
 
   private buildTraditionalChoices(): void {
     this.traditionalChoicesByLength.clear();
+    this.traditionalToSimplified.clear();
     if (!this.traditional) {
       return;
     }
     for (const [char, traditionalChars] of Object.entries(
       this.traditional.chars,
     )) {
+      for (const displayChar of traditionalChars) {
+        const list =
+          this.traditionalToSimplified.get(displayChar) ?? [];
+        if (!list.includes(char)) {
+          list.push(char);
+          this.traditionalToSimplified.set(displayChar, list);
+        }
+      }
       const level = this.data.levels.get(char);
       if (level !== 1 && level !== 2 && level !== 3) {
         continue;
@@ -3280,6 +3300,58 @@ export class TrialSession {
         }
       }
     }
+  }
+
+  private traditionalAcceptedMap(
+    components: readonly number[],
+  ): Map<string, string | undefined> {
+    const accepted = new Map<string, string | undefined>();
+    const rawCandidates = this.data.accepted([...components]);
+    const traditionalChars = this.traditional?.chars ?? {};
+    for (const candidate of rawCandidates) {
+      const mapped =
+        this.traditionalToSimplified.get(candidate);
+      if (mapped && mapped.length > 0) {
+        for (const simplified of mapped) {
+          if (!accepted.has(simplified)) {
+            accepted.set(simplified, candidate);
+          }
+        }
+        continue;
+      }
+      if (
+        this.data.levels.has(candidate) &&
+        !(candidate in traditionalChars) &&
+        !accepted.has(candidate)
+      ) {
+        accepted.set(candidate, undefined);
+      }
+    }
+    return accepted;
+  }
+
+  private sortPreferredAnswerChars(
+    chars: Iterable<string>,
+    preferred: readonly string[] = [],
+  ): string[] {
+    const preferredOrder = new Map(
+      preferred.map((char, index) => [char, index]),
+    );
+    return [...new Set(chars)].sort((left, right) => {
+      const leftPreferred =
+        preferredOrder.get(left) ?? Number.MAX_SAFE_INTEGER;
+      const rightPreferred =
+        preferredOrder.get(right) ?? Number.MAX_SAFE_INTEGER;
+      if (leftPreferred !== rightPreferred) {
+        return leftPreferred - rightPreferred;
+      }
+      const leftLevel = this.data.levels.get(left) ?? 9;
+      const rightLevel = this.data.levels.get(right) ?? 9;
+      if (leftLevel !== rightLevel) {
+        return leftLevel - rightLevel;
+      }
+      return left.localeCompare(right, "zh-CN");
+    });
   }
 
   private availableChoices(
@@ -4644,15 +4716,27 @@ export class TrialSession {
     const repetendUses = choice.repetend
       ? this.repetendAcceptedForCards(displayCards)
       : undefined;
+    const traditionalAccepted = choice.displayChar
+      ? this.traditionalAcceptedMap(acceptedComponents)
+      : null;
+    if (traditionalAccepted && choice.displayChar) {
+      traditionalAccepted.set(choice.char, choice.displayChar);
+    }
+    const acceptedDisplayChars = traditionalAccepted
+      ? Object.fromEntries(traditionalAccepted.entries())
+      : undefined;
     return {
       char: choice.char,
       displayChar: choice.displayChar,
+      ...(acceptedDisplayChars
+        ? { acceptedDisplayChars }
+        : {}),
       expandedComponent: choice.expandedComponent,
       answerWay,
       displayCards,
       repetendUses,
-      accepted: choice.displayChar
-        ? [choice.char]
+      accepted: traditionalAccepted
+        ? [...traditionalAccepted.keys()]
         : choice.dissonance
           ? choice.dissonance.acceptedWords ?? [choice.char]
         : choice.assonance
@@ -4768,28 +4852,38 @@ export class TrialSession {
     const given = this.state.draft.trim();
     const inputMode =
       this.activeRule().policy.answer.normal.input;
-    const accepted =
-      inputMode === "pinyin"
-        ? acceptedPinyinFor(
-            this.pinyin,
-            this.state.current.char,
-          )
-        : this.state.current.accepted;
     const answer =
       inputMode === "pinyin"
         ? normalizePinyinInput(given)
         : given;
+    let matchedPinyinChar: string | null = null;
+    if (inputMode === "pinyin") {
+      const candidateChars = this.sortPreferredAnswerChars(
+        [
+          this.state.current.char,
+          ...this.state.current.accepted,
+        ],
+        [this.state.current.char],
+      );
+      matchedPinyinChar =
+        candidateChars.find((char) =>
+          acceptedPinyinFor(this.pinyin, char).includes(
+            answer,
+          ),
+        ) ?? null;
+    }
     const acceptedAnswer =
-      accepted.includes(answer) ||
-      (inputMode !== "pinyin" &&
-        trialRulePromptMode(
-          this.activeRule(),
-          "normal",
-        ) === "dissonance-components" &&
-        this.dissonanceNormalWordCanUseCards(
-          answer,
-          this.state.current.displayCards,
-        ));
+      inputMode === "pinyin"
+        ? matchedPinyinChar !== null
+        : this.state.current.accepted.includes(answer) ||
+          (trialRulePromptMode(
+            this.activeRule(),
+            "normal",
+          ) === "dissonance-components" &&
+            this.dissonanceNormalWordCanUseCards(
+              answer,
+              this.state.current.displayCards,
+            ));
     if (!acceptedAnswer) {
       this.failWrongSubmission();
       return;
@@ -4801,12 +4895,16 @@ export class TrialSession {
     this.state.feedback = "correct";
     const correctAnswer =
       inputMode === "pinyin"
-        ? this.state.current.char
+        ? matchedPinyinChar!
         : answer;
+    if (this.state.current.acceptedDisplayChars) {
+      this.state.current.displayChar =
+        this.state.current.acceptedDisplayChars[correctAnswer];
+    }
     this.state.revealAnswer = correctAnswer;
     this.state.revealPinyin =
       inputMode === "pinyin"
-        ? [this.state.current.pinyin]
+        ? [displayPinyinFor(this.pinyin, correctAnswer)]
         : [];
     this.state.revealMeta = this.metaFor(
       correctAnswer,
@@ -6378,50 +6476,99 @@ export class TrialSession {
     }
     const inputMode =
       this.activeRule().policy.answer.boss.input;
-    const pinyinSubmission =
+    const pendingAnswers = this.state.boss.pendingAnswers;
+    const tokens =
       inputMode === "pinyin"
-        ? this.resolveBossPinyinSubmission(raw)
+        ? raw
+            .split(/\s+/)
+            .map(normalizePinyinInput)
+            .filter(Boolean)
+        : [];
+    let pinyinSubmission =
+      inputMode === "pinyin"
+        ? this.resolveBossPinyinSubmission(raw, false)
         : null;
-    const chars =
+    let chars =
       inputMode === "pinyin"
         ? pinyinSubmission?.chars ?? []
         : [...raw];
-    const pendingAnswers = this.state.boss.pendingAnswers;
-    const isGestaltBoss =
-      this.activeRule().policy.prompt.boss.mode ===
-      "gestalt-components";
     let assignment =
       inputMode === "pinyin"
         ? pinyinSubmission?.assignment ?? null
         : this.assignBossAnswers(chars);
     let reassignedFromInitial = false;
     if (
-      !assignment &&
-      isGestaltBoss &&
+      inputMode === "pinyin" &&
+      pendingAnswers.length > 0 &&
+      tokens.length > 0 &&
+      tokens.length <=
+        this.state.boss.expectedAnswers.length -
+          pendingAnswers.length &&
+      (this.state.boss.pendingPinyinTokens?.length ?? 0) ===
+        pendingAnswers.length &&
+      (!pinyinSubmission ||
+        (pendingAnswers.length + tokens.length ===
+          this.state.boss.expectedAnswers.length &&
+          this.remainingAnswerComponents(
+            pinyinSubmission.assignment.remainingCards,
+          ).length > 0))
+    ) {
+      const reassignedPinyin =
+        this.resolveBossPinyinSubmission(raw, true);
+      if (
+        reassignedPinyin &&
+        (!pinyinSubmission ||
+          this.remainingAnswerComponents(
+            reassignedPinyin.assignment.remainingCards,
+          ).length === 0)
+      ) {
+        pinyinSubmission = reassignedPinyin;
+        chars = reassignedPinyin.chars;
+        assignment = reassignedPinyin.assignment;
+        reassignedFromInitial = true;
+      }
+    } else if (
+      inputMode !== "pinyin" &&
       pendingAnswers.length > 0 &&
       chars.length > 0 &&
       chars.length <=
         this.state.boss.expectedAnswers.length -
           pendingAnswers.length &&
       new Set([...pendingAnswers, ...chars]).size ===
-        pendingAnswers.length + chars.length
+        pendingAnswers.length + chars.length &&
+      (!assignment ||
+        (pendingAnswers.length + chars.length ===
+          this.state.boss.expectedAnswers.length &&
+          this.remainingAnswerComponents(
+            assignment.remainingCards,
+          ).length > 0))
     ) {
-      assignment = this.assignGestaltBossAnswers(
-        [...pendingAnswers, ...chars],
-        this.state.boss.initialCards.map((card) => ({
-          ...card,
-        })),
-        [],
-      );
-      reassignedFromInitial = assignment !== null;
+      const reassigned = this.assignBossAnswersFromInitial([
+        ...pendingAnswers,
+        ...chars,
+      ]);
+      if (
+        reassigned &&
+        (!assignment ||
+          this.remainingAnswerComponents(
+            reassigned.remainingCards,
+          ).length === 0)
+      ) {
+        assignment = reassigned;
+        reassignedFromInitial = true;
+      }
     }
+    const nextPendingAnswers = reassignedFromInitial
+      ? inputMode === "pinyin"
+        ? chars
+        : [...pendingAnswers, ...chars]
+      : [...pendingAnswers, ...chars];
     if (
       chars.length === 0 ||
-      chars.length >
-        this.state.boss.expectedAnswers.length -
-          pendingAnswers.length ||
-      new Set([...pendingAnswers, ...chars]).size !==
-        pendingAnswers.length + chars.length ||
+      nextPendingAnswers.length >
+        this.state.boss.expectedAnswers.length ||
+      new Set(nextPendingAnswers).size !==
+        nextPendingAnswers.length ||
       !assignment
     ) {
       this.failWrongSubmission();
@@ -6432,16 +6579,19 @@ export class TrialSession {
       this.state.boss.pendingSubmissions = [
         ...assignment.submissions,
       ];
-      this.state.boss.pendingAnswers = [
-        ...pendingAnswers,
-        ...chars,
-      ];
+      this.state.boss.pendingAnswers = nextPendingAnswers;
       this.state.boss.pendingAnswer =
         this.state.boss.pendingAnswers.join("");
       this.state.boss.pendingCardIds =
         assignment.submissions.flatMap(
           (submission) => submission.cardIds,
         );
+      if (inputMode === "pinyin") {
+        this.state.boss.pendingPinyinTokens = [
+          ...(this.state.boss.pendingPinyinTokens ?? []),
+          ...tokens,
+        ];
+      }
     } else {
       this.state.boss.pendingSubmissions.push(
         ...assignment.submissions,
@@ -6454,6 +6604,12 @@ export class TrialSession {
           (submission) => submission.cardIds,
         ),
       );
+      if (inputMode === "pinyin") {
+        this.state.boss.pendingPinyinTokens = [
+          ...(this.state.boss.pendingPinyinTokens ?? []),
+          ...tokens,
+        ];
+      }
     }
     this.state.boss.consumedCardIds =
       this.consumedBossCardIds(
@@ -6542,96 +6698,235 @@ export class TrialSession {
     this.emit();
   }
 
-  private resolveBossPinyinSubmission(raw: string): {
+  private freshInitialBossCards(
+    boss: TrialBossState,
+  ): TrialCard[] {
+    return boss.initialCards.map((card) => ({
+      ...card,
+      ...(card.components
+        ? {
+            remainingComponents: [...card.components],
+            ...(card.displayMode === "quantity"
+              ? {
+                  remainingQuantity:
+                    card.components.length,
+                }
+              : {}),
+          }
+        : {}),
+    }));
+  }
+
+  private bossAllowedLengths(): Set<number> {
+    const rule = this.activeRule();
+    const mode = rule.policy.prompt.boss.mode;
+    if (
+      mode === "reduction-components" ||
+      mode === "prefabricated-components" ||
+      mode === "apophasis-components"
+    ) {
+      return new Set([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    }
+    return new Set(rule.selection.boss.partLengths);
+  }
+
+  private assignBossAnswersFromInitial(
+    answers: string[],
+  ): TrialBossAssignment | null {
+    if (!this.state.boss) {
+      return null;
+    }
+    const boss = this.state.boss;
+    const savedCards = boss.cards;
+    const savedPendingAnswers = boss.pendingAnswers;
+    const savedPendingSubmissions = boss.pendingSubmissions;
+    boss.cards = this.freshInitialBossCards(boss);
+    boss.pendingAnswers = [];
+    boss.pendingSubmissions = [];
+    try {
+      return this.assignBossAnswers(answers);
+    } finally {
+      boss.cards = savedCards;
+      boss.pendingAnswers = savedPendingAnswers;
+      boss.pendingSubmissions = savedPendingSubmissions;
+    }
+  }
+
+  private resolveBossPinyinSubmission(
+    raw: string,
+    fromInitial = false,
+  ): {
     chars: string[];
     assignment: TrialBossAssignment;
   } | null {
     if (!this.state.boss || !raw) {
       return null;
     }
-    const tokens = raw
+    const boss = this.state.boss;
+    const newTokens = raw
       .split(/\s+/)
       .map(normalizePinyinInput)
       .filter(Boolean);
-    const available = this.state.boss.expectedAnswers.filter(
-      (char) =>
-        !this.state.boss?.pendingAnswers.includes(char),
-    );
+    const remainingSlots =
+      boss.expectedAnswers.length -
+      boss.pendingAnswers.length;
     if (
-      tokens.length === 0 ||
-      tokens.length > available.length
+      newTokens.length === 0 ||
+      newTokens.length > remainingSlots
     ) {
       return null;
     }
-    const choices = tokens.map((token) =>
-      available.filter((char) =>
-        acceptedPinyinFor(this.pinyin, char).includes(
-          token,
-        ),
-      ),
-    );
-    if (choices.some((candidates) => candidates.length === 0)) {
-      return null;
-    }
+    const tokens = fromInitial
+      ? [...(boss.pendingPinyinTokens ?? []), ...newTokens]
+      : newTokens;
+    const baseCards = fromInitial
+      ? this.freshInitialBossCards(boss)
+      : boss.cards;
+    const priorPendingAnswers = fromInitial
+      ? []
+      : boss.pendingAnswers;
+    const allowedLengths = this.bossAllowedLengths();
+    const allowsUnexpectedOutlandAnswer =
+      this.activeRule().family?.id === "outland";
+    const remainingAnswerCount =
+      boss.expectedAnswers.length -
+      priorPendingAnswers.length -
+      tokens.length;
     const chosen: string[] = [];
-    const search = (index: number): {
+    const submissions: TrialBossSubmission[] = [];
+    let fallback: {
+      chars: string[];
+      assignment: TrialBossAssignment;
+    } | null = null;
+    const search = (
+      tokenIndex: number,
+      cards: TrialCard[],
+    ): {
       chars: string[];
       assignment: TrialBossAssignment;
     } | null => {
-      if (index >= tokens.length) {
-        const assignment = this.assignBossAnswers(chosen);
-        return assignment
-          ? { chars: [...chosen], assignment }
-          : null;
-      }
-      for (const char of choices[index]) {
-        if (chosen.includes(char)) {
-          continue;
-        }
-        chosen.push(char);
-        const result = search(index + 1);
-        if (result) {
+      if (tokenIndex >= tokens.length) {
+        const result = {
+          chars: [...chosen],
+          assignment: {
+            remainingCards: cards,
+            submissions: submissions.map((submission) =>
+              this.cloneBossSubmission(submission),
+            ),
+          },
+        };
+        if (
+          this.remainingAnswerComponents(cards).length === 0
+        ) {
           return result;
         }
-        chosen.pop();
+        if (
+          remainingAnswerCount > 0 &&
+          this.canCompleteStandardBossCards(
+            cards,
+            remainingAnswerCount,
+            new Set([...priorPendingAnswers, ...chosen]),
+            allowedLengths,
+            allowsUnexpectedOutlandAnswer,
+            true,
+          )
+        ) {
+          return result;
+        }
+        fallback ??= result;
+        return null;
+      }
+      const token = tokens[tokenIndex];
+      const answerCards = cards.filter(
+        (card) => !card.mustIgnore,
+      );
+      const limit = 1 << answerCards.length;
+      const reserved = new Set([
+        ...priorPendingAnswers,
+        ...chosen,
+      ]);
+      for (let mask = 1; mask < limit; mask += 1) {
+        const selected = cardsForMask(answerCards, mask);
+        if (
+          !allowsUnexpectedOutlandAnswer &&
+          !allowedLengths.has(selected.length)
+        ) {
+          continue;
+        }
+        const candidates = this.sortPreferredAnswerChars(
+          [...this.acceptedAnswersForCards(selected)].filter(
+            (char) =>
+              !reserved.has(char) &&
+              acceptedPinyinFor(this.pinyin, char).includes(
+                token,
+              ),
+          ),
+          boss.expectedAnswers,
+        );
+        if (candidates.length === 0) {
+          continue;
+        }
+        const remaining = cards.filter(
+          (card) =>
+            !selected.some((used) => used.uid === card.uid),
+        );
+        for (const char of candidates) {
+          chosen.push(char);
+          submissions.push({
+            answer: char,
+            cardIds: selected.map((card) => card.uid),
+            componentUses: selected.map((card) => ({
+              cardUid: card.uid,
+              symbolId: card.symbolId,
+            })),
+          });
+          const result = search(tokenIndex + 1, remaining);
+          if (result) {
+            return result;
+          }
+          submissions.pop();
+          chosen.pop();
+        }
       }
       return null;
     };
-    return search(0);
+    return search(0, baseCards) ?? fallback;
   }
 
   private acceptedAnswersForCards(
     cards: TrialCard[],
   ): Set<string> {
+    const components = cards.flatMap((card) =>
+      this.cardComponents(card),
+    );
     if (
       this.activeRule().policy.prompt.boss.mode !==
-        "traditional-components" ||
-      !this.state.boss
+      "traditional-components"
     ) {
-      return this.data.accepted(
-        cards.flatMap((card) =>
-          this.cardComponents(card),
-        ),
-      );
+      return this.data.accepted(components);
     }
-    const bag = cards
-      .map((card) => card.symbolId)
-      .sort((left, right) => left - right)
-      .join(",");
-    const accepted = new Set<string>();
-    this.state.boss.expectedWays.forEach((way, index) => {
-      const expectedBag = [...way]
+    const accepted = new Set(
+      this.traditionalAcceptedMap(components).keys(),
+    );
+    if (this.state.boss) {
+      const bag = cards
+        .map((card) => card.symbolId)
         .sort((left, right) => left - right)
         .join(",");
-      if (
-        expectedBag === bag &&
-        this.state.boss?.expectedAnswers[index]
-      ) {
-        accepted.add(
-          this.state.boss.expectedAnswers[index],
-        );
-      }
-    });
+      this.state.boss.expectedWays.forEach((way, index) => {
+        const expectedBag = [...way]
+          .sort((left, right) => left - right)
+          .join(",");
+        if (
+          expectedBag === bag &&
+          this.state.boss?.expectedAnswers[index]
+        ) {
+          accepted.add(
+            this.state.boss.expectedAnswers[index],
+          );
+        }
+      });
+    }
     return accepted;
   }
 
@@ -6675,9 +6970,7 @@ export class TrialSession {
       );
     }
     const boss = this.state.boss;
-    const allowedLengths = new Set(
-      this.activeRule().selection.boss.partLengths,
-    );
+    const allowedLengths = this.bossAllowedLengths();
     const allowsUnexpectedOutlandAnswer =
       this.activeRule().family?.id === "outland";
     const { remainingAnswerCount, reservedAnswers } =
@@ -6792,11 +7085,16 @@ export class TrialSession {
     reservedAnswers: Set<string>,
     allowedLengths: Set<number>,
     allowsUnexpectedOutlandAnswer: boolean,
+    requirePinyin = false,
   ): boolean {
     if (answerCount === 0) {
       return this.remainingAnswerComponents(cards).length === 0;
     }
     const playable = cards.filter((card) => !card.mustIgnore);
+    const candidateAllowed = (candidate: string): boolean =>
+      !reservedAnswers.has(candidate) &&
+      (!requirePinyin ||
+        acceptedPinyinFor(this.pinyin, candidate).length > 0);
     if (answerCount === 1) {
       if (
         !allowsUnexpectedOutlandAnswer &&
@@ -6805,7 +7103,7 @@ export class TrialSession {
         return false;
       }
       for (const candidate of this.acceptedAnswersForCards(playable)) {
-        if (!reservedAnswers.has(candidate)) {
+        if (candidateAllowed(candidate)) {
           return true;
         }
       }
@@ -6822,7 +7120,7 @@ export class TrialSession {
       }
       const candidates = [
         ...this.acceptedAnswersForCards(selected),
-      ].filter((candidate) => !reservedAnswers.has(candidate));
+      ].filter(candidateAllowed);
       if (candidates.length === 0) {
         continue;
       }
@@ -6837,6 +7135,7 @@ export class TrialSession {
             new Set([...reservedAnswers, candidate]),
             allowedLengths,
             allowsUnexpectedOutlandAnswer,
+            requirePinyin,
           )
         ) {
           return true;
@@ -6855,9 +7154,8 @@ export class TrialSession {
       (card) => !card.mustIgnore,
     );
     if (
-      !this.activeRule().selection.boss.partLengths.includes(
-        playable.length,
-      )
+      this.activeRule().family?.id !== "outland" &&
+      !this.bossAllowedLengths().has(playable.length)
     ) {
       return new Set();
     }
@@ -6894,7 +7192,19 @@ export class TrialSession {
     ) {
       return new Set();
     }
-    return this.acceptedAnswersForCards(playable);
+    const candidates = this.acceptedAnswersForCards(playable);
+    if (
+      this.activeRule().policy.answer.boss.input === "pinyin" &&
+      this.pinyin
+    ) {
+      return new Set(
+        [...candidates].filter(
+          (char) =>
+            acceptedPinyinFor(this.pinyin, char).length > 0,
+        ),
+      );
+    }
+    return candidates;
   }
 
   private resolveBossRevealAnswers(): string[] {
@@ -8048,9 +8358,7 @@ export class TrialSession {
       return null;
     }
     const boss = this.state.boss;
-    const allowedLengths = new Set(
-      this.activeRule().selection.boss.partLengths,
-    );
+    const allowedLengths = this.bossAllowedLengths();
     const { remainingAnswerCount, reservedAnswers } =
       this.bossRemainingExpectation(boss, answers);
     const submissions: TrialBossSubmission[] = [];
@@ -8493,7 +8801,10 @@ export class TrialSession {
     const answerDetails: TrialHistoryAnswer[] =
       submittedGroups.map(({ char, cards }) => ({
         char,
-        displayChar: this.displayCharForBossAnswer(char),
+        displayChar: this.displayCharForBossAnswer(
+          char,
+          cards,
+        ),
         expandedComponent:
           this.expandedComponentForBossAnswer(char),
         answerWay: cards.map((card) => card.symbolId),
@@ -8505,6 +8816,9 @@ export class TrialSession {
             ? displayPinyinFor(this.pinyin, char)
             : undefined,
       }));
+    this.state.boss.revealDisplayChars = answerDetails.map(
+      (detail) => detail.displayChar,
+    );
     this.state.history.push({
       stage: this.state.stage,
       ruleId: this.state.ruleId,
@@ -8540,12 +8854,44 @@ export class TrialSession {
 
   private displayCharForBossAnswer(
     char: string,
+    cards?: readonly TrialCard[],
   ): string | undefined {
     if (!this.state.boss) {
       return undefined;
     }
     const index =
       this.state.boss.expectedAnswers.indexOf(char);
+    if (
+      this.activeRule().policy.prompt.boss.mode ===
+        "traditional-components" &&
+      cards &&
+      cards.length > 0
+    ) {
+      if (index >= 0) {
+        const cardBag = cards
+          .map((card) => card.symbolId)
+          .sort((left, right) => left - right)
+          .join(",");
+        const expectedBag = [
+          ...(this.state.boss.expectedWays[index] ?? []),
+        ]
+          .sort((left, right) => left - right)
+          .join(",");
+        if (cardBag === expectedBag) {
+          const expectedDisplay =
+            this.state.boss.expectedDisplayChars[index];
+          return expectedDisplay && expectedDisplay !== char
+            ? expectedDisplay
+            : undefined;
+        }
+      }
+      const mappedDisplay = this.traditionalAcceptedMap(
+        cards.flatMap((card) => this.cardComponents(card)),
+      ).get(char);
+      return mappedDisplay && mappedDisplay !== char
+        ? mappedDisplay
+        : undefined;
+    }
     const displayChar =
       index >= 0
         ? this.state.boss.expectedDisplayChars[index]
@@ -8715,6 +9061,30 @@ export class TrialSession {
           (char) => !submitted.includes(char),
         ),
       ];
+    if (
+      this.activeRule().policy.answer.boss.input !==
+        "word" &&
+      orderedAnswers.length > 0 &&
+      this.state.boss.initialCards.length > 0
+    ) {
+      const assigned =
+        this.assignBossAnswersFromInitial(orderedAnswers);
+      if (
+        assigned &&
+        assigned.submissions.length ===
+          orderedAnswers.length &&
+        this.remainingAnswerComponents(
+          assigned.remainingCards,
+        ).length === 0
+      ) {
+        return assigned.submissions.map((submission) => ({
+          char: submission.answer,
+          cards: this.state.boss!.initialCards.filter(
+            (card) => submission.cardIds.includes(card.uid),
+          ),
+        }));
+      }
+    }
     return orderedAnswers.map(
       (char) => {
         const answerIndex =

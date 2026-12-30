@@ -4698,12 +4698,16 @@ function renderTrialGame(trial: TrialSession): void {
     ? orderedBossAnswers.map((char, index) => {
         const answerIndex =
           state.boss?.expectedAnswers.indexOf(char) ?? -1;
+        const resolvedDisplayChar =
+          state.boss?.revealDisplayChars &&
+          index < state.boss.revealDisplayChars.length
+            ? state.boss.revealDisplayChars[index]
+            : answerIndex >= 0
+              ? state.boss?.expectedDisplayChars[answerIndex]
+              : undefined;
         return {
           char,
-          displayChar:
-            answerIndex >= 0
-              ? state.boss?.expectedDisplayChars[answerIndex]
-              : undefined,
+          displayChar: resolvedDisplayChar,
           pinyin:
             showBossPinyin
               ? state.revealPinyin[index] ?? ""

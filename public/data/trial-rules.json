@@ -1445,7 +1445,7 @@
       "description": {
         "public": "请用不带声调的拼音作答，多音字答任一读音即可。",
         "debug": "接受大小写、ü/v，忽略声调。守幕可逐字或用空格分隔提交拼音。",
-        "internal": "输入大小写不敏感，ü/v 等价，忽略声调。多音字接受拼音库中的任一 plain 读音。守幕关卡同时提交时以空白分隔拼音，并搜索能完成卡片切分的未答目标。揭示使用 marked 拼音，多音以斜杠分隔。"
+        "internal": "输入大小写不敏感，ü/v 等价，忽略声调。道中与守幕均通过答案兼容层匹配全部合法汉字（含异构字与守幕任意合法切分），多音字接受拼音库中的任一 plain 读音。守幕关卡同时提交时以空白分隔拼音，支持分步歧义重分配。揭示使用实际命中汉字的 marked 拼音，多音以斜杠分隔。"
       },
       "stars": 1,
       "icon": "nuncupation.svg",
@@ -1496,12 +1496,12 @@
         "answer": {
           "normal": {
             "input": "pinyin",
-            "acceptance": "canonical",
+            "acceptance": "answer-compatibility",
             "unique": false
           },
           "boss": {
             "input": "pinyin",
-            "acceptance": "canonical",
+            "acceptance": "answer-compatibility",
             "unique": false,
             "distinct": true
           }
@@ -1529,7 +1529,7 @@
       "description": {
         "public": "题目会提供陆标繁体字的拆法，请提交对应的简体字。",
         "debug": "答案同时展示繁体与简体，视为两者同时收集。守幕为两个不同简体字，总计 6–10 张卡。",
-        "internal": "题目池仅使用 tongyong12_trad.json 中一、二级简体字且至少存在一条二部件以上繁体拆法的映射。普通题显示繁体拆法卡；BOSS 两个答案均为简体字。判题只接受对应简体答案。"
+        "internal": "题目池仅使用 tongyong12_trad.json 中一、二级简体字且至少存在一条二部件以上繁体拆法的映射。普通题与 BOSS 均按答案兼容层匹配卡片组成的全部合法繁体字（含异构字、繁简同形传承字及守幕任意合法切分），并将其映射为对应简体答案（拒绝仅简体字形本身冒充繁体）。"
       },
       "stars": 2,
       "icon": "abscission.svg",
@@ -1582,12 +1582,12 @@
         "answer": {
           "normal": {
             "input": "character",
-            "acceptance": "canonical",
+            "acceptance": "answer-compatibility",
             "unique": false
           },
           "boss": {
             "input": "character",
-            "acceptance": "canonical",
+            "acceptance": "answer-compatibility",
             "unique": false,
             "distinct": true
           }

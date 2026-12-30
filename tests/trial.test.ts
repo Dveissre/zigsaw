@@ -2789,6 +2789,415 @@ describe("trial session", () => {
     expect(resolved?.assignment).not.toBeNull();
   });
 
+  it("accepts heterographs and cross-partition BOSS solutions in Nuncupation", () => {
+    vi.useFakeTimers();
+    const gameData = new GameData(
+      {
+        symbols: {
+          "1": "木",
+          "2": "口",
+          "3": "日",
+          "4": "月",
+        },
+        chars: {
+          杏: [[1, 2]],
+          呆: [[1, 2]],
+          明: [[3, 4]],
+          杳: [[1, 3]],
+          昫: [[2, 4]],
+          困: [[1, 2]],
+          星: [[1, 3]],
+        },
+      },
+      {
+        levels: {
+          一级: ["杏", "呆", "明", "杳", "困", "星"],
+          二级: [],
+          三级: ["昫"],
+        },
+      },
+    );
+    const pinyin: PinyinData = {
+      chars: {
+        杏: [{ marked: "xìng", plain: "xing", tone: 4, poly: false }],
+        呆: [{ marked: "dāi", plain: "dai", tone: 1, poly: false }],
+        明: [{ marked: "míng", plain: "ming", tone: 2, poly: false }],
+        杳: [{ marked: "yǎo", plain: "yao", tone: 3, poly: false }],
+        昫: [{ marked: "xù", plain: "xu", tone: 4, poly: false }],
+        困: [{ marked: "kùn", plain: "kun", tone: 4, poly: false }],
+        星: [{ marked: "xīng", plain: "xing", tone: 1, poly: false }],
+      },
+    };
+    const encountered: string[] = [];
+    const trial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(350),
+      false,
+      (char) => encountered.push(char),
+      null,
+      trialRulesData,
+      pinyin,
+    );
+    trial.setRuleOverride("nuncupation");
+    trial.state.phase = "playing";
+    trial.state.current = {
+      char: "杏",
+      accepted: ["杏", "呆", "困"],
+      pinyin: "xìng",
+      answerWay: [1, 2],
+      displayCards: [
+        { uid: 1, symbolId: 1, source: "answer" },
+        { uid: 2, symbolId: 2, source: "answer" },
+      ],
+    };
+    trial.state.timeLimit = 30;
+    trial.state.remaining = 30;
+    trial.setDraft("dai");
+    trial.submit();
+
+    expect(trial.state.feedback).toBe("correct");
+    expect(trial.state.revealAnswer).toBe("呆");
+    expect(trial.state.revealPinyin).toEqual(["dāi"]);
+    expect(encountered).toEqual(["呆"]);
+
+    // BOSS: expected AB (杏) + CD (明); answer AC (杳) + BD (昫) simultaneously.
+    const makeBoss = () => {
+      const bossTrial = new TrialSession(
+        gameData,
+        settings,
+        () => {},
+        seededRandom(351),
+        false,
+        () => {},
+        null,
+        trialRulesData,
+        pinyin,
+      );
+      bossTrial.setRuleOverride("nuncupation");
+      bossTrial.state.phase = "boss";
+      bossTrial.state.questionInStage = 9;
+      const cards: TrialCard[] = [
+        { uid: 1, symbolId: 1, source: "answer" },
+        { uid: 2, symbolId: 2, source: "answer" },
+        { uid: 3, symbolId: 3, source: "answer" },
+        { uid: 4, symbolId: 4, source: "answer" },
+      ];
+      bossTrial.state.boss = {
+        cards: cards.map((card) => ({ ...card })),
+        initialCards: cards.map((card) => ({ ...card })),
+        expectedAnswers: ["杏", "明"],
+        expectedDisplayChars: ["杏", "明"],
+        expectedPinyin: ["xìng", "míng"],
+        expectedWays: [
+          [1, 2],
+          [3, 4],
+        ],
+        displayWays: [
+          [1, 2],
+          [3, 4],
+        ],
+        expandedComponents: [],
+        pendingAnswers: [],
+        pendingSubmissions: [],
+        pendingAnswer: "",
+        pendingCardIds: [],
+        consumedCardIds: [],
+        submissionCount: 0,
+      };
+      bossTrial.state.timeLimit = 90;
+      bossTrial.state.remaining = 90;
+      return bossTrial;
+    };
+
+    const crossBoss = makeBoss();
+    crossBoss.setDraft("yao xu");
+    crossBoss.submit();
+    expect(crossBoss.state.feedback).toBe("correct");
+    expect(crossBoss.state.revealAnswer).toBe("杳昫");
+    expect(crossBoss.state.revealPinyin).toEqual(["yǎo", "xù"]);
+
+    // Step-by-step ambiguous pinyin: "xing" first matches expected "杏" (AB),
+    // then "xu" (BD) reassigns "xing" to "星" (AC) + "昫" (BD).
+    const stepBoss = makeBoss();
+    stepBoss.setDraft("xing");
+    stepBoss.submit();
+    expect(stepBoss.state.feedback).toBe("partial");
+    expect(stepBoss.state.boss?.pendingAnswers).toEqual(["杏"]);
+    stepBoss.setDraft("xu");
+    stepBoss.submit();
+    expect(stepBoss.state.feedback).toBe("correct");
+    expect(stepBoss.state.revealAnswer).toBe("星昫");
+    expect(stepBoss.state.revealPinyin).toEqual(["xīng", "xù"]);
+  });
+
+  it("accepts traditional heterographs, invariant chars, and cross-partition BOSS solutions in Abscission while rejecting simplified-only forms", () => {
+    vi.useFakeTimers();
+    const gameData = new GameData(
+      {
+        symbols: {
+          "1": "口",
+          "2": "贝",
+          "3": "朿",
+          "4": "隹",
+          "5": "又",
+          "6": "木",
+        },
+        chars: {
+          唄: [[1, 2]],
+          員: [[1, 2]],
+          棗: [[3, 3]],
+          棘: [[3, 3]],
+          隻: [[4, 5]],
+          难: [[4, 5]],
+          難: [[4, 6]],
+          杏: [[1, 6]],
+          東: [[2, 3]],
+          唄乙: [[2, 6]],
+        },
+      },
+      {
+        levels: {
+          一级: ["呗", "员", "枣", "棘", "只", "难", "杏", "东"],
+          二级: [],
+          三级: [],
+        },
+      },
+    );
+    const traditional: TraditionalData = {
+      chars: {
+        呗: ["唄"],
+        员: ["員"],
+        枣: ["棗"],
+        只: ["隻"],
+        难: ["難"],
+        东: ["東"],
+      },
+    };
+    const trial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(360),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      traditional,
+    );
+    trial.setRuleOverride("abscission");
+    const questionFor = (
+      trial as unknown as {
+        questionFor: (choice: unknown) => TrialQuestionState;
+      }
+    ).questionFor.bind(trial);
+
+    // 1. Traditional heterograph: 唄(呗) / 員(员) share [1, 2].
+    trial.state.phase = "playing";
+    trial.state.current = questionFor({
+      char: "呗",
+      displayChar: "唄",
+      ways: [[1, 2]],
+    });
+    trial.state.timeLimit = 30;
+    trial.state.remaining = 30;
+    expect(trial.state.current.accepted.sort()).toEqual(["呗", "员"]);
+    // Traditional character itself is rejected.
+    trial.setDraft("唄");
+    trial.submit();
+    expect(trial.state.feedback).toBe("wrong");
+    // Heterograph simplified answer "员" is accepted and reveals "員".
+    trial.setDraft("员");
+    trial.submit();
+    expect(trial.state.feedback).toBe("correct");
+    expect(trial.state.revealAnswer).toBe("员");
+    expect(trial.state.current.displayChar).toBe("員");
+    expect(trial.state.history[0].answerDetails[0].displayChar).toBe("員");
+
+    // 2. Invariant (传承字) heterograph: 棗(枣) / 棘 share [3, 3].
+    (trial as unknown as { currentRecorded: boolean }).currentRecorded = false;
+    trial.state.revealing = false;
+    trial.state.feedback = "";
+    trial.state.current = questionFor({
+      char: "枣",
+      displayChar: "棗",
+      ways: [[3, 3]],
+    });
+    expect(trial.state.current.accepted.sort()).toEqual(["枣", "棘"]);
+    trial.setDraft("棘");
+    trial.submit();
+    expect(trial.state.feedback).toBe("correct");
+    expect(trial.state.current.displayChar).toBeUndefined();
+    expect(trial.state.history[1].answerDetails[0].displayChar).toBeUndefined();
+
+    // 3. Simplified-only char sharing components with a traditional char (隻/难): "难" is rejected.
+    (trial as unknown as { currentRecorded: boolean }).currentRecorded = false;
+    trial.state.revealing = false;
+    trial.state.feedback = "";
+    trial.state.current = questionFor({
+      char: "只",
+      displayChar: "隻",
+      ways: [[4, 5]],
+    });
+    expect(trial.state.current.accepted).toEqual(["只"]);
+    trial.setDraft("难");
+    trial.submit();
+    expect(trial.state.feedback).toBe("wrong");
+
+    // 4. BOSS cross-partition: cards [1(口), 2(贝), 3(朿), 6(木)] expected AB(唄->呗)+CD;
+    //    answering AC(東->东 using [2,3]) + BD(杏 using [1,6]) is accepted.
+    const bossTrial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(361),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+      null,
+      traditional,
+    );
+    bossTrial.setRuleOverride("abscission");
+    bossTrial.state.phase = "boss";
+    bossTrial.state.questionInStage = 9;
+    const bossCards: TrialCard[] = [
+      { uid: 1, symbolId: 1, source: "answer" },
+      { uid: 2, symbolId: 2, source: "answer" },
+      { uid: 3, symbolId: 3, source: "answer" },
+      { uid: 4, symbolId: 6, source: "answer" },
+    ];
+    bossTrial.state.boss = {
+      cards: bossCards.map((card) => ({ ...card })),
+      initialCards: bossCards.map((card) => ({ ...card })),
+      expectedAnswers: ["呗", "枣"],
+      expectedDisplayChars: ["唄", "棗"],
+      expectedPinyin: ["", ""],
+      expectedWays: [
+        [1, 2],
+        [3, 6],
+      ],
+      displayWays: [
+        [1, 2],
+        [3, 6],
+      ],
+      expandedComponents: [],
+      pendingAnswers: [],
+      pendingSubmissions: [],
+      pendingAnswer: "",
+      pendingCardIds: [],
+      consumedCardIds: [],
+      submissionCount: 0,
+    };
+    bossTrial.state.timeLimit = 90;
+    bossTrial.state.remaining = 90;
+    bossTrial.setDraft("东杏");
+    bossTrial.submit();
+    expect(bossTrial.state.feedback).toBe("correct");
+    expect(bossTrial.state.boss.revealDisplayChars).toEqual([
+      "東",
+      undefined,
+    ]);
+    expect(
+      bossTrial.state.history[0].answerDetails.map((detail) => ({
+        char: detail.char,
+        displayChar: detail.displayChar,
+      })),
+    ).toEqual([
+      { char: "东", displayChar: "東" },
+      { char: "杏", displayChar: undefined },
+    ]);
+  });
+
+  it("allows 7-card expanded answers on Reductionism BOSS", () => {
+    vi.useFakeTimers();
+    const gameData = new GameData(
+      {
+        symbols: {
+          "1": "一",
+          "2": "丨",
+          "3": "丶",
+          "4": "丿",
+          "5": "乙",
+          "6": "木",
+          "7": "口",
+          "8": "日",
+          "9": "月",
+        },
+        chars: {
+          长: [[1, 2, 3, 4, 5, 6]],
+          短: [[6, 7]],
+        },
+      },
+      {
+        levels: {
+          一级: ["长", "短"],
+          二级: [],
+          三级: [],
+        },
+      },
+      null,
+      "",
+      {
+        format: "zh-char-sym-answer-compat/1",
+        expansions: {
+          "6": [[8, 9]],
+        },
+      },
+    );
+    const trial = new TrialSession(
+      gameData,
+      settings,
+      () => {},
+      seededRandom(362),
+      false,
+      () => {},
+      null,
+      trialRulesData,
+    );
+    trial.setRuleOverride("reductionism");
+    trial.state.phase = "boss";
+    trial.state.questionInStage = 9;
+    // "长" expanded from 6 -> 7 cards ([1,2,3,4,5,8,9]); "短" expanded from 2 -> 3 cards ([8,9,7]).
+    const cards: TrialCard[] = [1, 2, 3, 4, 5, 8, 9, 8, 9, 7].map(
+      (symbolId, index) => ({
+        uid: index + 1,
+        symbolId,
+        source: "answer" as const,
+      }),
+    );
+    trial.state.boss = {
+      cards: cards.map((card) => ({ ...card })),
+      initialCards: cards.map((card) => ({ ...card })),
+      expectedAnswers: ["长", "短"],
+      expectedDisplayChars: ["长", "短"],
+      expectedPinyin: ["", ""],
+      expectedWays: [
+        [1, 2, 3, 4, 5, 6],
+        [6, 7],
+      ],
+      displayWays: [
+        [1, 2, 3, 4, 5, 8, 9],
+        [8, 9, 7],
+      ],
+      expandedComponents: [6, 6],
+      pendingAnswers: [],
+      pendingSubmissions: [],
+      pendingAnswer: "",
+      pendingCardIds: [],
+      consumedCardIds: [],
+      submissionCount: 0,
+    };
+    trial.state.timeLimit = 90;
+    trial.state.remaining = 90;
+
+    trial.setDraft("长短");
+    trial.submit();
+    expect(trial.state.feedback).toBe("correct");
+  });
+
   it("uses traditional decompositions for Abscission while judging simplified answers", () => {
     vi.useFakeTimers();
     const { data, traditional } = createTraditionalFixture();
