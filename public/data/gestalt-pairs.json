@@ -1,6 +1,6 @@
 {
   "format": "zigsaw-gestalt-pairs/1",
-  "sourceHash": "ca9380e0a7063bb0ba564a08e2043b4022cc45fc78da16adb9c9be229627050c",
+  "sourceHash": "2faf901018ff11904f10b674e18a57f08c461ca72a4d10219ac0faeed4794a78",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "excludedComponents": [
     "一",
@@ -15335,18 +15335,6 @@
     {
       "components": [
         79,
-        125
-      ],
-      "answers": [
-        {
-          "char": "邢",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        79,
         128
       ],
       "answers": [
@@ -15395,18 +15383,6 @@
     {
       "components": [
         79,
-        177
-      ],
-      "answers": [
-        {
-          "char": "胼",
-          "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        79,
         180
       ],
       "answers": [
@@ -15425,18 +15401,6 @@
         {
           "char": "弊",
           "level": 1
-        }
-      ]
-    },
-    {
-      "components": [
-        79,
-        189
-      ],
-      "answers": [
-        {
-          "char": "迸",
-          "level": 2
         }
       ]
     },
@@ -15485,6 +15449,18 @@
         {
           "char": "蟒",
           "level": 2
+        }
+      ]
+    },
+    {
+      "components": [
+        79,
+        295
+      ],
+      "answers": [
+        {
+          "char": "耕",
+          "level": 1
         }
       ]
     },
@@ -15557,18 +15533,6 @@
         {
           "char": "锛",
           "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        79,
-        415
-      ],
-      "answers": [
-        {
-          "char": "诫",
-          "level": 1
         }
       ]
     },
@@ -28019,7 +27983,7 @@
     {
       "components": [
         160,
-        289
+        275
       ],
       "answers": [
         {
@@ -44443,6 +44407,22 @@
     {
       "components": [
         79,
+        125
+      ],
+      "answers": [
+        {
+          "char": "阱",
+          "level": 2
+        },
+        {
+          "char": "邢",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "components": [
+        79,
         165
       ],
       "answers": [
@@ -44459,6 +44439,38 @@
     {
       "components": [
         79,
+        177
+      ],
+      "answers": [
+        {
+          "char": "肼",
+          "level": 2
+        },
+        {
+          "char": "胼",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "components": [
+        79,
+        189
+      ],
+      "answers": [
+        {
+          "char": "迸",
+          "level": 2
+        },
+        {
+          "char": "进",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "components": [
+        79,
         223
       ],
       "answers": [
@@ -44468,6 +44480,22 @@
         },
         {
           "char": "研",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "components": [
+        79,
+        415
+      ],
+      "answers": [
+        {
+          "char": "讲",
+          "level": 1
+        },
+        {
+          "char": "诫",
           "level": 1
         }
       ]
@@ -53153,26 +53181,6 @@
         {
           "char": "睿",
           "level": 2
-        }
-      ]
-    },
-    {
-      "components": [
-        34,
-        275
-      ],
-      "answers": [
-        {
-          "char": "聆",
-          "level": 1
-        },
-        {
-          "char": "颞",
-          "level": 2
-        },
-        {
-          "char": "耸",
-          "level": 1
         }
       ]
     },

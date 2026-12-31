@@ -15,33 +15,33 @@
     "includeSupplementaryCharacters": true,
     "selectableCharacterRule": "任一拆法包含不可渲染部件时排除整字"
   },
-  "sourceHash": "ca9380e0a7063bb0ba564a08e2043b4022cc45fc78da16adb9c9be229627050c",
+  "sourceHash": "2faf901018ff11904f10b674e18a57f08c461ca72a4d10219ac0faeed4794a78",
   "answerCompatibilityHash": "85bf1cbeda7a34e427acd3590b5881311b019f455bb13444e53d546ba123f459",
   "eligible": {
     "characters": 6500,
-    "decompositionWays": 7157
+    "decompositionWays": 7163
   },
   "inspissation": [
     {
       "部件数": 2,
-      "可出题汉字数": 1442,
-      "一级字数": 951,
+      "可出题汉字数": 1443,
+      "一级字数": 952,
       "二级字数": 491,
-      "拆法数": 1452
+      "拆法数": 1453
     },
     {
       "部件数": 3,
-      "可出题汉字数": 2513,
-      "一级字数": 1355,
-      "二级字数": 1158,
-      "拆法数": 2582
+      "可出题汉字数": 2519,
+      "一级字数": 1358,
+      "二级字数": 1161,
+      "拆法数": 2588
     },
     {
       "部件数": 4,
-      "可出题汉字数": 1770,
+      "可出题汉字数": 1769,
       "一级字数": 826,
-      "二级字数": 944,
-      "拆法数": 1855
+      "二级字数": 943,
+      "拆法数": 1854
     },
     {
       "部件数": 5,
@@ -74,28 +74,28 @@
   ],
   "prefabrication": {
     "eligibility": "答案至少三部件，同一拆法中至少一对卡能直接组成另一个可渲染汉字，且预组后的 symbol ID 组合不对应答案的任何既有拆法",
-    "characters": 4634,
-    "decompositionWays": 5188,
-    "usablePairs": 1446,
+    "characters": 4639,
+    "decompositionWays": 5193,
+    "usablePairs": 1445,
     "hintCharacters": 1568,
     "byPartCount": [
       {
         "部件数": 3,
-        "可出题汉字数": 2313,
-        "一级字数": 1230,
-        "二级字数": 1083,
-        "拆法数": 2365,
+        "可出题汉字数": 2319,
+        "一级字数": 1233,
+        "二级字数": 1086,
+        "拆法数": 2371,
         "可用提示对数": 1140,
-        "可用提示字数": 1251
+        "可用提示字数": 1252
       },
       {
         "部件数": 4,
-        "可出题汉字数": 1555,
+        "可出题汉字数": 1554,
         "一级字数": 713,
-        "二级字数": 842,
-        "拆法数": 1624,
+        "二级字数": 841,
+        "拆法数": 1623,
         "可用提示对数": 889,
-        "可用提示字数": 983
+        "可用提示字数": 984
       },
       {
         "部件数": 5,
@@ -103,8 +103,8 @@
         "一级字数": 339,
         "二级字数": 468,
         "拆法数": 843,
-        "可用提示对数": 612,
-        "可用提示字数": 678
+        "可用提示对数": 611,
+        "可用提示字数": 677
       },
       {
         "部件数": 6,
@@ -154,8 +154,8 @@
     ]
   },
   "gestalt": {
-    "directPairSeeds": 5499,
-    "pairPoolsWithAnswers": 5499,
+    "directPairSeeds": 5500,
+    "pairPoolsWithAnswers": 5500,
     "excludedComponents": [
       "一",
       "丨",
@@ -176,9 +176,9 @@
     "pairsWithAtMostThreeAnswers": 4493,
     "directlyComposablePairsExcluded": true,
     "byAnswerCount": {
-      "1": 3123,
-      "2": 905,
-      "3": 465
+      "1": 3120,
+      "2": 909,
+      "3": 464
     },
     "example": {
       "components": "⺈ + 忄",
